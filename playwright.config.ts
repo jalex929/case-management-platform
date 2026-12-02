@@ -8,6 +8,8 @@ const FIXED_NOW = '2026-12-02T15:00:00Z';
 
 export default defineConfig({
   testDir: './e2e',
+  // Screenshot capture is opt-in: `npm run screenshots`.
+  grepInvert: process.argv.some((a) => a.includes('@screens')) ? undefined : /@screens/,
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env['CI'],

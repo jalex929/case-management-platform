@@ -19,7 +19,8 @@
     "e2e": "playwright test",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "screenshots": "playwright test --grep @screens"
   },
   "allowScripts": {
     "better-sqlite3@13.2.0": true,
