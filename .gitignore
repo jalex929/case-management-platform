@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.angular/
+coverage/
+playwright-report/
+test-results/
+*.db
+*.db-journal
+.env
+.env.*
+!.env.example

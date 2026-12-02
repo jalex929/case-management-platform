@@ -1,0 +1,336 @@
+openapi: 3.1.0
+info:
+  title: Case Management Platform API (demo)
+  version: 0.1.0-draft
+  description: |
+    Hand-written first cut (Phase 0). Once the API exists this file is generated from the TypeBox
+    schemas in packages/contracts and this version is only the reference to check against.
+    All data is synthetic. Demo sign-in: send X-Demo-User with a seeded user id; the API enforces
+    role permissions on every write.
+    Conventions: timestamps are UTC ISO 8601 (`2026-12-02T15:04:05Z`); date-only fields are
+    `YYYY-MM-DD`. Mutable records carry `version`; PATCH must send the version it read, or 409.
+servers:
+  - url: http://localhost:3000/api
+security:
+  - demoUser: []
+
+paths:
+  # ---------- Vertical slice (Milestone 1): fully specified ----------
+  /me:
+    get:
+      summary: Current demo user
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /users:
+    get:
+      summary: Users (for assignment pickers and filters)
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/User' } } } }
+  /dashboard/summary:
+    get:
+      summary: Workload metrics, priority work and upcoming tasks for the current user
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DashboardSummary' } } } }
+  /cases:
+    get:
+      summary: Case queue (server-side paging, filtering, sorting)
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Member name or member/case ID }
+        - { name: status, in: query, schema: { type: array, items: { $ref: '#/components/schemas/CaseStatus' } }, style: form, explode: false }
+        - { name: priority, in: query, schema: { type: array, items: { $ref: '#/components/schemas/Priority' } }, style: form, explode: false }
+        - { name: assignee, in: query, schema: { type: string }, description: "User id, 'me', or 'unassigned'" }
+        - { name: overdue, in: query, schema: { type: boolean } }
+        - { name: needsAttention, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [nextFollowUp, -nextFollowUp, lastActivity, -lastActivity, memberName, -memberName], default: nextFollowUp } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CaseQueuePage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /cases/{caseId}:
+    parameters: [ { $ref: '#/components/parameters/caseId' } ]
+    get:
+      summary: Case with member and summary indicators (member workspace header and overview)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CaseDetail' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Update case status or assignment
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CasePatch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CaseDetail' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cases/{caseId}/tasks:
+    parameters: [ { $ref: '#/components/parameters/caseId' } ]
+    get:
+      summary: Tasks for a case
+      parameters:
+        - { name: status, in: query, schema: { type: array, items: { $ref: '#/components/schemas/TaskStatus' } }, style: form, explode: false }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Task' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /tasks:
+    get:
+      summary: Task list (My tasks / overdue / upcoming / completed)
+      parameters:
+        - { name: assignee, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: array, items: { $ref: '#/components/schemas/TaskStatus' } }, style: form, explode: false }
+        - { name: overdue, in: query, schema: { type: boolean } }
+        - { name: dueFrom, in: query, schema: { type: string, format: date } }
+        - { name: dueTo, in: query, schema: { type: string, format: date } }
+        - { name: sort, in: query, schema: { type: string, enum: [dueDate, -dueDate, createdAt, -createdAt], default: dueDate } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TaskPage' } } } }
+    post:
+      summary: Create a task (writes an ActivityEvent in the same transaction)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TaskCreate' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /tasks/{taskId}:
+    parameters: [ { name: taskId, in: path, required: true, schema: { type: string } } ]
+    patch:
+      summary: Edit, reassign, reschedule, complete or cancel a task
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TaskPatch' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cases/{caseId}/activity:
+    parameters: [ { $ref: '#/components/parameters/caseId' } ]
+    get:
+      summary: Activity timeline for a case, newest first
+      parameters:
+        - { name: type, in: query, schema: { type: array, items: { $ref: '#/components/schemas/ActivityType' } }, style: form, explode: false }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ActivityPage' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+
+  # ---------- Later milestones: shape only, specified when built ----------
+  /cases/{caseId}/notes: { parameters: [ { name: caseId, in: path, required: true, schema: { type: string } } ], get: { summary: 'M2: notes for a case', responses: { '200': { description: OK } } }, post: { summary: 'M2: create draft note', responses: { '201': { description: Created } } } }
+  /notes/{noteId}: { parameters: [ { name: noteId, in: path, required: true, schema: { type: string } } ], patch: { summary: 'M2: edit draft note', responses: { '200': { description: OK } } } }
+  /notes/{noteId}/submit: { parameters: [ { name: noteId, in: path, required: true, schema: { type: string } } ], post: { summary: 'M2: submit note (immutable after)', responses: { '200': { description: OK } } } }
+  /notes/{noteId}/amendments: { parameters: [ { name: noteId, in: path, required: true, schema: { type: string } } ], post: { summary: 'M2: amend submitted note', responses: { '201': { description: Created } } } }
+  /cases/{caseId}/assessments: { parameters: [ { name: caseId, in: path, required: true, schema: { type: string } } ], get: { summary: 'M3', responses: { '200': { description: OK } } }, post: { summary: 'M3: start assessment', responses: { '201': { description: Created } } } }
+  /assessments/{assessmentId}: { parameters: [ { name: assessmentId, in: path, required: true, schema: { type: string } } ], get: { summary: 'M3', responses: { '200': { description: OK } } }, patch: { summary: 'M3: save draft responses / transition', responses: { '200': { description: OK } } } }
+  /assessments/{assessmentId}/submit: { parameters: [ { name: assessmentId, in: path, required: true, schema: { type: string } } ], post: { summary: 'M3', responses: { '200': { description: OK } } } }
+  /cases/{caseId}/care-plans: { parameters: [ { name: caseId, in: path, required: true, schema: { type: string } } ], get: { summary: 'M4', responses: { '200': { description: OK } } }, post: { summary: 'M4', responses: { '201': { description: Created } } } }
+  /care-plans/{planId}: { parameters: [ { name: planId, in: path, required: true, schema: { type: string } } ], get: { summary: 'M4', responses: { '200': { description: OK } } }, patch: { summary: 'M4', responses: { '200': { description: OK } } } }
+  /care-plans/{planId}/goals: { parameters: [ { name: planId, in: path, required: true, schema: { type: string } } ], post: { summary: 'M4', responses: { '201': { description: Created } } } }
+  /goals/{goalId}: { parameters: [ { name: goalId, in: path, required: true, schema: { type: string } } ], patch: { summary: 'M4', responses: { '200': { description: OK } } } }
+  /goals/{goalId}/interventions: { parameters: [ { name: goalId, in: path, required: true, schema: { type: string } } ], post: { summary: 'M4', responses: { '201': { description: Created } } } }
+  /interventions/{interventionId}: { parameters: [ { name: interventionId, in: path, required: true, schema: { type: string } } ], patch: { summary: 'M4', responses: { '200': { description: OK } } } }
+
+components:
+  securitySchemes:
+    demoUser: { type: apiKey, in: header, name: X-Demo-User, description: 'Simulated sign-in. Not real authentication.' }
+  parameters:
+    caseId: { name: caseId, in: path, required: true, schema: { type: string, pattern: '^CASE-\d{5}$' } }
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    pageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+  responses:
+    Error:
+      description: Error (consistent shape for 400/401/403/404/500)
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    Conflict:
+      description: The record changed since it was read
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiError'
+              - type: object
+                properties: { current: { description: The current version of the record } }
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, enum: [validation_failed, unauthorized, forbidden, not_found, conflict, internal] }
+        message: { type: string, description: 'Safe, human-readable. Never a stack trace.' }
+        fieldErrors: { type: object, additionalProperties: { type: string } }
+        requestId: { type: string }
+    Role: { type: string, enum: [case_manager, supervisor, administrator] }
+    CaseStatus: { type: string, enum: [open, in_progress, on_hold, closed] }
+    Priority: { type: string, enum: [low, normal, high], description: Operational priority set by people. Not a clinical risk score. }
+    TaskStatus: { type: string, enum: [open, in_progress, completed, cancelled] }
+    ActivityType:
+      type: string
+      enum: [task_created, task_updated, task_completed, task_cancelled, case_status_changed, case_reassigned,
+             note_submitted, note_amended, assessment_submitted, care_plan_created, goal_updated, intervention_updated]
+    User:
+      type: object
+      required: [id, displayName, role]
+      properties: { id: { type: string }, displayName: { type: string }, role: { $ref: '#/components/schemas/Role' } }
+    Member:
+      type: object
+      required: [id, firstName, lastName, createdAt]
+      properties:
+        id: { type: string, pattern: '^MBR-\d{5}$' }
+        firstName: { type: string }
+        lastName: { type: string }
+        preferredName: { type: string }
+        preferredContactMethod: { type: string, enum: [phone, email, text, mail] }
+        createdAt: { type: string, format: date-time }
+    AttentionReason:
+      type: object
+      required: [rule, label]
+      properties:
+        rule: { type: string, enum: [overdue_task, stale_draft_assessment, plan_review_due, unsubmitted_note] }
+        label: { type: string, description: 'Shown to the user, for example "2 overdue tasks"' }
+    CaseQueueRow:
+      type: object
+      required: [caseId, member, assignee, status, priority, lastActivityAt, nextFollowUp, openTaskCount, overdueTaskCount, attention]
+      properties:
+        caseId: { type: string }
+        member: { type: object, properties: { id: { type: string }, displayName: { type: string } } }
+        assignee: { oneOf: [ { $ref: '#/components/schemas/User' }, { type: 'null' } ] }
+        status: { $ref: '#/components/schemas/CaseStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        lastActivityAt: { type: string, format: date-time }
+        nextFollowUp: { type: [string, 'null'], format: date }
+        openTaskCount: { type: integer }
+        overdueTaskCount: { type: integer }
+        attention: { type: array, items: { $ref: '#/components/schemas/AttentionReason' } }
+    CaseQueuePage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CaseQueueRow' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    CaseDetail:
+      type: object
+      required: [id, member, assignee, status, priority, openedAt, updatedAt, version, attention]
+      properties:
+        id: { type: string }
+        member: { $ref: '#/components/schemas/Member' }
+        assignee: { oneOf: [ { $ref: '#/components/schemas/User' }, { type: 'null' } ] }
+        status: { $ref: '#/components/schemas/CaseStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        summary: { type: string }
+        openedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer }
+        attention: { type: array, items: { $ref: '#/components/schemas/AttentionReason' } }
+    CasePatch:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        status: { $ref: '#/components/schemas/CaseStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        assignedUserId: { type: [string, 'null'] }
+    Task:
+      type: object
+      required: [id, caseId, assignedUserId, title, status, priority, dueDate, completedAt, createdAt, updatedAt, version, overdue]
+      properties:
+        id: { type: string, pattern: '^TSK-\d{6}$' }
+        caseId: { type: string }
+        assignedUserId: { type: string }
+        title: { type: string, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        dueDate: { type: [string, 'null'], format: date }
+        completedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer }
+        overdue: { type: boolean, readOnly: true, description: 'Computed: open or in_progress and dueDate before today. Never stored.' }
+        related: { type: object, properties: { kind: { type: string, enum: [assessment, care_plan, intervention] }, id: { type: string } } }
+    TaskCreate:
+      type: object
+      required: [caseId, title, dueDate]
+      properties:
+        caseId: { type: string }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        assignedUserId: { type: string, description: Defaults to the current user }
+        priority: { $ref: '#/components/schemas/Priority' }
+        dueDate: { type: string, format: date }
+    TaskPatch:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        assignedUserId: { type: string }
+        priority: { $ref: '#/components/schemas/Priority' }
+        dueDate: { type: [string, 'null'], format: date }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+    TaskPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    ActivityEvent:
+      type: object
+      required: [id, caseId, type, actor, occurredAt, subject, summary]
+      properties:
+        id: { type: string }
+        caseId: { type: string }
+        type: { $ref: '#/components/schemas/ActivityType' }
+        actor: { $ref: '#/components/schemas/User' }
+        occurredAt: { type: string, format: date-time }
+        subject: { type: object, properties: { kind: { type: string }, id: { type: string } } }
+        summary: { type: string }
+    ActivityPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ActivityEvent' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    DashboardSummary:
+      type: object
+      required: [asOf, metrics, priorityWork, upcomingTasks, recentActivity]
+      properties:
+        asOf: { type: string, format: date-time }
+        metrics:
+          type: object
+          required: [activeCases, needsAttention, overdueTasks, upcomingFollowUps]
+          properties:
+            activeCases: { type: integer }
+            needsAttention: { type: integer }
+            overdueTasks: { type: integer }
+            upcomingFollowUps: { type: integer, description: Open tasks due in the next 7 days }
+        priorityWork:
+          type: array
+          items:
+            type: object
+            required: [caseId, memberDisplayName, reason]
+            properties:
+              caseId: { type: string }
+              memberDisplayName: { type: string }
+              reason: { $ref: '#/components/schemas/AttentionReason' }
+        upcomingTasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        recentActivity: { type: array, items: { $ref: '#/components/schemas/ActivityEvent' } }
