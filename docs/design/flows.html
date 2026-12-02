@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Case Management Flows</title>
+    <style>
+      /* VOICE work: a design review document, calm and exact
+   IDEA the product's own design system turned into a service blueprint
+   PICTURE the primary journey drawn as one route through the real screens, built vs planned
+   COLOUR the app's navy as the field, white paper, one focus blue, status tints from the tokens
+   TYPE the app's own system stack (Segoe UI), weights for hierarchy
+   LAYOUT navy band with the route full width; journey maps as ruled grids; stacks under 600px */
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #0e1822);
+        --paper: light-dark(#f5f7fa, #142230);
+        --ink: light-dark(#172b3a, #e4ebf1);
+        --soft: light-dark(#4a5d6c, #a9b8c5);
+        --rule: light-dark(#d7e0e8, #2a3b4b);
+        --brand: light-dark(#12355b, #0b2440);
+        --blue: light-dark(#2458a6, #8cb4f0);
+        --info: light-dark(#e5effb, #1b3352);
+        --infoink: light-dark(#163f73, #c4dafa);
+        --ok: light-dark(#e4f3ea, #16331f);
+        --okink: light-dark(#14532d, #b5e3c4);
+        --warn: light-dark(#fdf1dc, #3a2a10);
+        --warnink: light-dark(#6b3d00, #f4d29a);
+        --bad: light-dark(#fbe7e6, #3d1a18);
+        --badink: light-dark(#8a1c14, #f6b8b2);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        scroll-padding-top: 72px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 'Segoe UI',
+          system-ui,
+          -apple-system,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+        overflow-x: clip;
+      }
+      .band {
+        padding-block: clamp(28px, 4vw, 56px);
+        padding-inline: max(5vw, 16px);
+      }
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+      }
+      .top {
+        background: var(--brand);
+        color: #fff;
+      }
+      .top h1 {
+        font-size: clamp(32px, 4.4vw, 48px);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        margin: 0 0 12px;
+        text-wrap: balance;
+        max-width: 24ch;
+      }
+      .lede {
+        font-size: 18px;
+        max-width: 62ch;
+        margin: 0;
+        color: #e3ecf6;
+      }
+      .note {
+        font-size: 14px;
+        color: #c9d7e6;
+        margin: 10px 0 0;
+      }
+      .nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        margin: 22px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .nav a {
+        color: #fff;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .route {
+        background: #fff;
+        color: #172b3a;
+        border-radius: 12px;
+        margin-top: 28px;
+        padding: 18px 18px 8px;
+      }
+      .route figcaption {
+        font-size: 14px;
+        color: #4a5d6c;
+        padding: 6px 4px 10px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .route svg {
+        display: block;
+        width: 100%;
+        min-width: 980px;
+        height: auto;
+      }
+      h2 {
+        font-size: 28px;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+        margin: 0 0 6px;
+        max-width: 34ch;
+      }
+      h3 {
+        font-size: 20px;
+        margin: 0;
+      }
+      .sub {
+        color: var(--soft);
+        margin: 0 0 22px;
+        max-width: 70ch;
+      }
+      .alt {
+        background: var(--paper);
+      }
+      .persona {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px 16px;
+        margin: 34px 0 10px;
+      }
+      .persona:first-of-type {
+        margin-top: 0;
+      }
+      .persona p {
+        margin: 0;
+        color: var(--soft);
+        font-size: 15px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 2px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .built {
+        background: var(--ok);
+        color: var(--okink);
+      }
+      .planned {
+        background: var(--info);
+        color: var(--infoink);
+      }
+      .concept {
+        background: var(--warn);
+        color: var(--warnink);
+      }
+      .jm {
+        display: grid;
+        border-top: 2px solid var(--ink);
+        min-width: 900px;
+      }
+      .jm > div {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 14.5px;
+        line-height: 1.45;
+      }
+      .jm .rh {
+        font-weight: 600;
+        color: var(--soft);
+        font-size: 13px;
+        padding-left: 0;
+      }
+      .jm .st {
+        font-weight: 700;
+        font-size: 15px;
+      }
+      .jm .st span {
+        display: block;
+        margin-top: 4px;
+      }
+      .jm .sc {
+        color: var(--blue);
+        font-weight: 600;
+      }
+      .jm .th {
+        font-style: italic;
+      }
+      .jm .op {
+        background: color-mix(in srgb, var(--blue) 7%, transparent);
+      }
+      .curve {
+        position: relative;
+        height: 96px;
+        padding: 0 !important;
+      }
+      .curve svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        gap: 40px;
+        align-items: start;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 15px;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 10px 10px 10px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      thead th {
+        border-bottom: 2px solid var(--ink);
+        font-size: 13px;
+        color: var(--soft);
+      }
+      td.y {
+        color: var(--okink);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      td.n {
+        color: var(--badink);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      td.p {
+        color: var(--warnink);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .caveat {
+        border-left: 3px solid var(--blue);
+        padding: 4px 0 4px 14px;
+        margin: 18px 0 0;
+        font-size: 15px;
+        color: var(--soft);
+      }
+      .phone {
+        width: 300px;
+        max-width: 100%;
+        margin: 0 auto;
+        border: 10px solid #1d2a36;
+        border-radius: 34px;
+        background: #f5f7fa;
+        color: #172b3a;
+        overflow: hidden;
+        box-shadow: 0 18px 40px rgb(10 25 40/0.25);
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 8px 18px 4px;
+        background: #12355b;
+        color: #fff;
+      }
+      .ph {
+        background: #12355b;
+        color: #fff;
+        padding: 6px 18px 18px;
+      }
+      .ph b {
+        display: block;
+        font-size: 21px;
+      }
+      .ph small {
+        font-size: 13px;
+        color: #d4e1ef;
+      }
+      .pc {
+        background: #fff;
+        margin: 10px;
+        border-radius: 12px;
+        padding: 12px 14px;
+        border: 1px solid #d7e0e8;
+        font-size: 14px;
+      }
+      .pc h4 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        color: #4a5d6c;
+        font-weight: 600;
+      }
+      .pc p {
+        margin: 0;
+      }
+      .big {
+        font-size: 17px;
+        font-weight: 700;
+      }
+      .meter {
+        height: 8px;
+        background: #eaeef3;
+        border-radius: 9px;
+        margin: 8px 0 4px;
+      }
+      .meter i {
+        display: block;
+        height: 100%;
+        width: 67%;
+        background: #2458a6;
+        border-radius: 9px;
+      }
+      .pbtn {
+        display: block;
+        margin: 10px;
+        padding: 12px;
+        text-align: center;
+        border-radius: 999px;
+        background: #12355b;
+        color: #fff;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .figs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px;
+      }
+      .figs figure {
+        margin: 0;
+      }
+      .figs svg {
+        width: 100%;
+        height: auto;
+        display: block;
+        color: var(--ink);
+      }
+      .figs figcaption {
+        font-size: 14px;
+        color: var(--soft);
+        margin-top: 6px;
+      }
+      .ideas {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .ideas li {
+        background: var(--bg);
+        border: 1px solid var(--rule);
+        border-radius: 10px;
+        padding: 16px 18px;
+      }
+      .ideas h3 {
+        font-size: 17px;
+        margin: 8px 0 4px;
+      }
+      .ideas p {
+        margin: 0;
+        font-size: 15px;
+        color: var(--soft);
+      }
+      footer {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      @media (max-width: 900px) {
+        .ideas {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .two,
+        .figs {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 600px) {
+        .ideas {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        table {
+          font-size: 13px;
+        }
+        th,
+        td {
+          padding: 6px 4px;
+        }
+        .stack thead {
+          display: none;
+        }
+        .stack tr {
+          display: grid;
+          padding-block: 10px;
+          border-bottom: 1px solid var(--rule);
+        }
+        .stack td {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          border: 0;
+        }
+        .stack td::before {
+          content: attr(data-l);
+          font-weight: 600;
+          color: var(--soft);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="band top">
+      <div class="wrap">
+        <h1>How people move through Case Management Platform</h1>
+        <p class="lede">
+          Case managers work a queue of members and schedule the next step. Supervisors keep the team's load balanced.
+          Members, if we add a portal, should see their own plan and next step in plain language, and never the internal
+          flags.
+        </p>
+        <p class="note">
+          Design working document. The people and data are synthetic, and the thoughts and feelings are assumptions to
+          test, not research findings.
+        </p>
+        <ul class="nav">
+          <li><a href="#flow">Main flow</a></li>
+          <li><a href="#journeys">Journey maps</a></li>
+          <li><a href="#member">What the member sees</a></li>
+          <li><a href="#states">States and permissions</a></li>
+          <li><a href="#more">Adding more</a></li>
+        </ul>
+
+        <figure class="route" id="flow">
+          <div class="scroll">
+            <svg
+              viewBox="0 0 1180 330"
+              role="img"
+              aria-label="Main flow: dashboard, case queue, member workspace, review assessment and care plan, log contact, new follow-up, then back to the updated queue. Steps four and five are planned; branches show the validation error loop, the view-only branch and the edit conflict."
+            >
+              <defs>
+                <marker
+                  id="ah"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0 0L10 5L0 10z" fill="#172b3a" />
+                </marker>
+                <marker
+                  id="ar"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0 0L10 5L0 10z" fill="#8a1c14" />
+                </marker>
+                <marker
+                  id="ab"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0 0L10 5L0 10z" fill="#2458a6" />
+                </marker>
+              </defs>
+              <g id="stations"></g>
+            </svg>
+          </div>
+          <figcaption>
+            The brief's acceptance journey, drawn on the real screens. Solid stations are built and covered by the
+            keyboard-only end-to-end test; dashed ones are planned (assessments, care plans and notes). Red paths are
+            the ways a step can fail, and each one recovers without losing work.
+          </figcaption>
+        </figure>
+      </div>
+    </header>
+
+    <section class="band" id="journeys">
+      <div class="wrap">
+        <h2>Three journeys: work the queue, cover the team, follow your own plan</h2>
+        <p class="sub">
+          Each map follows one person through one real task. The screen row shows where it happens in the product; the
+          curve is how the moment likely feels, from frustrated (low) to confident (high).
+        </p>
+        <div id="maps"></div>
+      </div>
+    </section>
+
+    <section class="band alt" id="member">
+      <div class="wrap two">
+        <div>
+          <h2>The member sees their plan and next step, not the staff's working notes</h2>
+          <p class="sub">
+            A member (the brief's word for the patient, as in a health plan member) wants three answers: who is helping
+            me, what happens next, and am I making progress. The staff view is built to triage many people at once, and
+            much of it would read as alarming or judgmental to the person it describes.
+          </p>
+          <div class="scroll">
+            <table class="stack">
+              <thead>
+                <tr>
+                  <th>Information</th>
+                  <th>Member portal</th>
+                  <th>Why</th>
+                </tr>
+              </thead>
+              <tbody id="vis"></tbody>
+            </table>
+          </div>
+          <p class="caveat">
+            "Not shown" means not shown by default in the portal, not withheld. In the US, people generally have a legal
+            right to request their records, so a real product would need a records-request path and a legal review of
+            what the portal shows. This demo makes no compliance claim.
+          </p>
+        </div>
+        <div>
+          <div
+            class="phone"
+            role="img"
+            aria-label="Concept mock-up of the member portal home screen for Theo Marrowvale, showing his case manager, next step, goal progress and a message button."
+          >
+            <div class="bar"><span>9:41</span><span>Member portal</span></div>
+            <div class="ph"><small>Good morning</small><b>Theo Marrowvale</b></div>
+            <div class="pc">
+              <h4>Your next step</h4>
+              <p class="big">Thursday, Dec 3</p>
+              <p>Dana will call to confirm your ride to the clinic.</p>
+            </div>
+            <div class="pc">
+              <h4>Your goal</h4>
+              <p><strong>Get to every appointment this month</strong></p>
+              <div class="meter"><i></i></div>
+              <p>2 of 3 steps done</p>
+            </div>
+            <div class="pc">
+              <h4>Your case manager</h4>
+              <p><strong>Dana Alvarez</strong><br />Weekdays, 8 AM to 5 PM</p>
+            </div>
+            <span class="pbtn">Message Dana</span>
+            <div class="pc">
+              <h4>Recent</h4>
+              <p>Dec 1: Contact form received. Thank you.</p>
+            </div>
+          </div>
+          <p class="sub" style="text-align: center; margin-top: 12px">Concept only. Not built.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="states">
+      <div class="wrap">
+        <h2>Every record moves through a few named states, and the API decides who may move it</h2>
+        <p class="sub">
+          These rules live in the shared contracts and the API, so the screen, the tests and the server agree.
+        </p>
+        <div class="figs">
+          <figure>
+            <svg
+              viewBox="0 0 560 220"
+              role="img"
+              aria-label="Task states: open to in progress to completed; open or in progress can be cancelled; completed or cancelled can be reopened. Overdue is computed, not stored."
+            >
+              <g font-size="13" font-family="inherit" fill="currentColor">
+                <rect x="10" y="40" width="110" height="44" rx="8" fill="none" stroke="currentColor" />
+                <text x="65" y="67" text-anchor="middle">Open</text>
+                <rect x="215" y="40" width="130" height="44" rx="8" fill="none" stroke="currentColor" />
+                <text x="280" y="67" text-anchor="middle">In progress</text>
+                <rect x="440" y="40" width="110" height="44" rx="8" fill="none" stroke="currentColor" />
+                <text x="495" y="67" text-anchor="middle">Completed</text>
+                <rect x="215" y="150" width="130" height="44" rx="8" fill="none" stroke="currentColor" />
+                <text x="280" y="177" text-anchor="middle">Cancelled</text>
+                <path d="M120 62H213M345 62H438" stroke="currentColor" marker-end="url(#k)" />
+                <path d="M65 84V172H213M300 84V148" stroke="currentColor" fill="none" marker-end="url(#k)" />
+                <path
+                  d="M495 40V18H65V38"
+                  stroke="currentColor"
+                  stroke-dasharray="4 4"
+                  fill="none"
+                  marker-end="url(#k)"
+                />
+                <text x="280" y="12" text-anchor="middle">reopen (keeps history)</text>
+                <text x="166" y="54" text-anchor="middle">start</text>
+                <text x="392" y="54" text-anchor="middle">complete</text>
+                <text x="130" y="164" text-anchor="middle">cancel</text>
+              </g>
+              <defs>
+                <marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M0 0L10 5L0 10z" fill="currentColor" />
+                </marker>
+              </defs>
+            </svg>
+            <figcaption>
+              Task status (built). "Overdue" is never stored: it is open or in progress with a due date before the
+              server's today.
+            </figcaption>
+          </figure>
+          <figure>
+            <svg
+              viewBox="0 0 560 220"
+              role="img"
+              aria-label="Assessment states, planned: draft, in progress, ready for review, submitted. Submitted is read-only; a correction creates an amendment."
+            >
+              <g font-size="13" font-family="inherit" fill="currentColor">
+                <g fill="none" stroke="currentColor" stroke-dasharray="5 4">
+                  <rect x="4" y="40" width="112" height="44" rx="8" />
+                  <rect x="146" y="40" width="112" height="44" rx="8" />
+                  <rect x="288" y="40" width="124" height="44" rx="8" />
+                  <rect x="442" y="40" width="112" height="44" rx="8" />
+                  <rect x="442" y="150" width="112" height="44" rx="8" />
+                </g>
+                <text x="60" y="67" text-anchor="middle">Draft</text>
+                <text x="202" y="67" text-anchor="middle">In progress</text>
+                <text x="350" y="67" text-anchor="middle">Ready for review</text>
+                <text x="498" y="67" text-anchor="middle">Submitted</text>
+                <text x="498" y="177" text-anchor="middle">Amendment</text>
+                <path
+                  d="M116 62H144M258 62H286M412 62H440M498 84V148"
+                  stroke="currentColor"
+                  fill="none"
+                  marker-end="url(#k)"
+                />
+                <path
+                  d="M350 84V120H202V86"
+                  stroke="currentColor"
+                  stroke-dasharray="4 4"
+                  fill="none"
+                  marker-end="url(#k)"
+                />
+                <text x="276" y="138" text-anchor="middle">send back</text>
+                <text x="430" y="122" text-anchor="end">correct</text>
+                <text x="498" y="24" text-anchor="middle">read-only</text>
+              </g>
+            </svg>
+            <figcaption>
+              Assessment status (planned, from the brief). Notes follow the same rule: once submitted, changes are
+              amendments shown beside the original.
+            </figcaption>
+          </figure>
+        </div>
+        <div class="scroll" style="margin-top: 34px">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Can they…</th>
+                <th>Case manager</th>
+                <th>Supervisor</th>
+                <th>Administrator</th>
+                <th>Member (concept)</th>
+              </tr>
+            </thead>
+            <tbody id="perm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="band alt" id="more">
+      <div class="wrap">
+        <h2>Adding more: six ways to make the demo feel like a full working day</h2>
+        <p class="sub">
+          Ordered by how much they add to the story. The first three are already in the brief's later milestones.
+        </p>
+        <ul class="ideas" id="ideas"></ul>
+      </div>
+    </section>
+
+    <footer class="band">
+      <div class="wrap">
+        Case Management Platform portfolio demo. All people, cases and dates are synthetic, with the clock frozen at
+        Wed, Dec 2, 2026.
+      </div>
+    </footer>
+
+    <script>
+      {
+        const esc = (s) =>
+          String(s).replace(
+            /[&<>"']/g,
+            (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+          );
+
+        /* Main route */
+        const S = [
+          ['Dashboard', 'click a metric', 1],
+          ['Case queue', 'search, filter, sort', 1],
+          ['Member workspace', 'header + sections', 1],
+          ['Review plan', 'assessment, care plan', 0],
+          ['Log contact', 'note: call attempt', 0],
+          ['New follow-up', 'task, due tomorrow', 1],
+          ['Queue, updated', 'same filters kept', 1],
+        ];
+        const bw = 152,
+          bh = 60,
+          y = 118,
+          x0 = 14,
+          gap = (1180 - 28 - bw * 7) / 6;
+        const cx = (i) => x0 + i * (bw + gap);
+        let g = '';
+        S.forEach(([t, a, b], i) => {
+          const x = cx(i);
+          g += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="10" fill="${b ? '#e5effb' : '#fff'}" stroke="${b ? '#12355b' : '#8a9aa8'}" stroke-width="${b ? 2 : 1.5}" ${b ? '' : 'stroke-dasharray="6 5"'}/>`;
+          g += `<text x="${x + 14}" y="${y + 25}" font-size="12" fill="#4a5d6c">${b ? 'Step ' + (i + 1) : 'Step ' + (i + 1) + ' · planned'}</text><text x="${x + 14}" y="${y + 45}" font-size="14.5" font-weight="700" fill="#172b3a">${esc(t)}</text>`;
+          g += `<text x="${x + bw / 2}" y="${y + bh + 20}" font-size="12.5" text-anchor="middle" fill="#4a5d6c">${esc(a)}</text>`;
+          if (i < 6)
+            g += `<line x1="${x + bw}" y1="${y + bh / 2}" x2="${x + bw + gap - 2}" y2="${y + bh / 2}" stroke="#172b3a" stroke-width="1.5" marker-end="url(#ah)"/>`;
+        });
+        const q = cx(1) + bw / 2,
+          last = cx(6) + bw / 2;
+        g += `<path d="M${last} ${y}V62H${q}V${y - 2}" fill="none" stroke="#2458a6" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ab)"/><text x="${(q + last) / 2}" y="54" text-anchor="middle" font-size="13" fill="#2458a6">next member: filters, sort and page restored; refresh keeps everything</text>`;
+        const fb = (i, label, dy) => {
+          const x = cx(i) + bw / 2;
+          return `<path d="M${x - 18} ${y + bh + 28}V${y + bh + dy}" stroke="#8a1c14" stroke-width="1.5" marker-end="url(#ar)"/><text x="${x - 6}" y="${y + bh + dy + 4}" font-size="12.5" fill="#8a1c14">${esc(label)}</text>`;
+        };
+        g += fb(2, 'Not your case: view only (API 403)', 56);
+        g +=
+          fb(5, 'Missing field: error', 50) +
+          `<text x="${cx(5) + bw / 2 - 6}" y="${y + bh + 70}" font-size="12.5" fill="#8a1c14">summary, focus to it</text>`;
+        g += `<path d="M${cx(5) + bw / 2 - 40} ${y + bh + 28}V${y + bh + 92}" stroke="#8a1c14" stroke-width="1.5" marker-end="url(#ar)"/><text x="${cx(5) + bw / 2 - 28}" y="${y + bh + 108}" font-size="12.5" fill="#8a1c14">Changed by someone else: 409, reload</text>`;
+        g += `<text x="${cx(0)}" y="${y + bh + 108}" font-size="12.5" fill="#4a5d6c">Every arrow works by keyboard. Page changes move focus to the heading; saves are announced.</text>`;
+        document.getElementById('stations').innerHTML = g;
+
+        /* Journey maps */
+        const J = [
+          {
+            who: 'Dana Alvarez, case manager',
+            tag: ['built', 'Mostly built'],
+            ctx: '21 active cases. Starts the day with 16 overdue tasks across 12 members.',
+            st: ['Arrive', 'Triage', 'Open member', 'Get context', 'Make contact', 'Set next step', 'Next member'],
+            doing: [
+              'Signs in, lands on dashboard',
+              "Opens 'Need attention', sorts by due date",
+              'Opens Tobias Frostmore',
+              'Reads last contact, plan, open tasks',
+              'Calls; no answer; logs the attempt',
+              'Schedules a follow-up for tomorrow',
+              'Returns to the same filtered queue',
+            ],
+            screen: [
+              'Dashboard',
+              'Case queue',
+              'Member workspace',
+              'Overview + Activity',
+              'Notes (planned)',
+              'New follow-up dialog',
+              'Case queue',
+            ],
+            think: [
+              'How bad is today?',
+              "Who can't wait?",
+              'Why is this one flagged?',
+              'What did we promise last time?',
+              'Third try this week.',
+              "Done, it won't slip.",
+              'Keep the rhythm going.',
+            ],
+            feel: [-1, 0, 0, -1, -2, 2, 1],
+            op: [
+              'Counts link straight to the filtered list',
+              'Plain flag reasons, not scores',
+              'Next follow-up and overdue in the header',
+              'One screen for plan, notes and tasks',
+              'Log an attempt in two fields',
+              'Quick picks: tomorrow, 3 days, a week',
+              'Queue remembers filters, sort and page',
+            ],
+          },
+          {
+            who: 'Pat Reyes, supervisor',
+            tag: ['planned', 'Partly built'],
+            ctx: 'Oversees five case managers. Robin Moreau is out sick today.',
+            st: ['Check the team', 'Spot the gap', 'Look closer', 'Rebalance', 'Confirm'],
+            doing: [
+              'Opens a team view of caseloads',
+              "Sees Robin's overdue work climbing",
+              "Filters the queue to Robin's cases",
+              'Reassigns urgent follow-ups to Sam and Alex',
+              'Checks the activity trail',
+            ],
+            screen: [
+              'Team dashboard (planned)',
+              'Team dashboard (planned)',
+              'Case queue, assignee filter',
+              'Reassign (planned)',
+              'Activity timeline',
+            ],
+            think: [
+              'Is anyone underwater?',
+              'This will snowball by Friday.',
+              'Which ones are truly urgent?',
+              'Who has room?',
+              'Did it land, and is it recorded?',
+            ],
+            feel: [0, -2, -1, 1, 2],
+            op: [
+              'Caseload and overdue by person',
+              'Highlight change since yesterday',
+              'Supervisor sees every case already',
+              'Bulk reassign with a reason',
+              'Every change logged: who, what, when',
+            ],
+          },
+          {
+            who: 'Theo Marrowvale, member',
+            tag: ['concept', 'Concept'],
+            ctx: 'Has a clinic appointment next week and needs a ride. Not a staff user.',
+            st: ['Hear from Dana', 'Check the plan', 'Something changes', 'Ask for help', 'Get confirmation'],
+            doing: [
+              "Gets a text: 'Dana will call Thursday'",
+              'Opens the portal and sees his next step',
+              'His appointment moves to the afternoon',
+              'Sends Dana a message',
+              'Sees the updated ride time',
+            ],
+            screen: [
+              'Text message',
+              'Portal home (concept)',
+              'Outside the product',
+              'Portal message (concept)',
+              'Portal home (concept)',
+            ],
+            think: [
+              'Who is Dana again?',
+              "Okay, I know what's next.",
+              'Will my ride still work?',
+              'I hope someone sees this.',
+              "Good, it's handled.",
+            ],
+            feel: [-1, 1, -2, 0, 2],
+            op: [
+              'Photo, name and hours on every message',
+              'Plain words, one next step',
+              'Remind members what to do if plans change',
+              'Show expected reply time',
+              'Message becomes a task for Dana',
+            ],
+          },
+        ];
+        const row = (label, cls, arr) =>
+          `<div class="rh">${label}</div>` + arr.map((v) => `<div class="${cls}">${esc(v)}</div>`).join('');
+        document.getElementById('maps').innerHTML = J.map(
+          (j, k) => `
+<div class="persona"><h3>${esc(j.who)}</h3><span class="tag ${j.tag[0]}">${j.tag[1]}</span><p>${esc(j.ctx)}</p></div>
+<div class="scroll"><div class="jm" style="grid-template-columns:7.5rem repeat(${j.st.length},minmax(0,1fr))">
+<div class="rh">Stage</div>${j.st.map((s, i) => `<div class="st">${i + 1}<span>${esc(s)}</span></div>`).join('')}
+${row('Doing', '', j.doing)}${row('Screen', 'sc', j.screen)}${row('Thinking', 'th', j.think)}
+<div class="rh">Feeling</div><div class="curve" style="grid-column:2/-1"><svg data-k="${k}" aria-hidden="true"></svg></div>
+${row('Opportunity', 'op', j.op)}
+</div></div>`,
+        ).join('');
+        const draw = () => {
+          document.querySelectorAll('.curve svg').forEach((s) => {
+            const W = s.clientWidth,
+              H = s.clientHeight,
+              f = J[s.dataset.k].feel,
+              n = f.length;
+            if (!W) return;
+            const pts = f.map((v, i) => [((i + 0.5) * W) / n, H / 2 - (v * (H / 2 - 16)) / 2]);
+            let d = `M${pts[0][0]} ${pts[0][1]}`;
+            for (let i = 1; i < n; i++) {
+              const [a, b] = pts[i - 1],
+                [c, e] = pts[i],
+                m = (a + c) / 2;
+              d += ` C${m} ${b} ${m} ${e} ${c} ${e}`;
+            }
+            s.innerHTML =
+              `<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--rule)" stroke-dasharray="3 4"/><path d="${d}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>` +
+              pts
+                .map(
+                  ([x, y], i) =>
+                    `<circle cx="${x}" cy="${y}" r="6" fill="${f[i] < 0 ? 'var(--badink)' : f[i] > 0 ? 'var(--okink)' : 'var(--soft)'}" stroke="var(--bg)" stroke-width="2"/>`,
+                )
+                .join('');
+          });
+        };
+        const ro = new ResizeObserver(draw);
+        document.querySelectorAll('.curve').forEach((c) => ro.observe(c));
+
+        /* Member visibility */
+        const V = [
+          ['Their case manager, contact hours', 'y', 'Shown', 'The first question is who to call.'],
+          ['Next step and its date', 'y', 'Shown', "Written for the member: 'Dana will call Thursday'."],
+          ['Care plan goals and progress', 'y', 'Shown', 'Goals are made with the member, so they should see them.'],
+          ['Tasks the member owns', 'y', 'Shown', "Only tasks assigned to the member, like 'send the form'."],
+          ['Messages with their team', 'y', 'Shown', 'Becomes a task on the staff side, so nothing is lost.'],
+          ['Submitted assessments', 'p', 'Summary', 'A plain summary after review, not raw scores.'],
+          [
+            'Internal notes and contact attempts',
+            'n',
+            'Not shown',
+            "Working notes such as 'no answer, 3rd try' read as blame.",
+          ],
+          [
+            "'Needs attention' and priority flags",
+            'n',
+            'Not shown',
+            'Triage labels for staff, not judgments about a person.',
+          ],
+          [
+            'Staff tasks and overdue counts',
+            'n',
+            'Not shown',
+            "'18 days overdue' is the team's problem to fix, not the member's.",
+          ],
+          ['Other members, staff workload', 'n', 'Not shown', 'Strictly their own record.'],
+        ];
+        document.getElementById('vis').innerHTML = V.map(
+          ([a, c, b, w]) =>
+            `<tr><td><strong>${esc(a)}</strong></td><td class="${c}">${esc(b)}</td><td>${esc(w)}</td></tr>`,
+        ).join('');
+
+        /* Permissions */
+        const P = [
+          [
+            "See any member's case",
+            'y:Yes, view only if not assigned',
+            'y:Yes',
+            'y:Yes, read only',
+            'n:Only their own',
+          ],
+          ['Create and complete tasks', 'y:On assigned cases', 'y:On every case', 'n:No', 'n:No'],
+          ['Reassign cases', 'n:No', 'p:Planned', 'n:No', 'n:No'],
+          ['Read internal notes', 'y:Yes', 'y:Yes', 'y:Yes', 'n:No'],
+          ['Change users and settings', 'n:No', 'n:No', 'p:Planned', 'n:No'],
+        ];
+        document.getElementById('perm').innerHTML = P.map(
+          (r) =>
+            `<tr><td><strong>${esc(r[0])}</strong></td>${r
+              .slice(1)
+              .map((c) => {
+                const [k, t] = c.split(':');
+                return `<td class="${k}">${esc(t)}</td>`;
+              })
+              .join('')}</tr>`,
+        ).join('');
+
+        /* Ideas */
+        const I = [
+          [
+            'planned',
+            'In the brief',
+            'Assessments',
+            "Draft, review and submit a structured intake. Fills the Assessments tab and adds 'assessment awaiting completion' to the dashboard.",
+          ],
+          [
+            'planned',
+            'In the brief',
+            'Care plans with goals',
+            'Goals, interventions and progress, with a review date that can come due. Gives the member portal its progress bar.',
+          ],
+          [
+            'planned',
+            'In the brief',
+            'Notes and contact attempts',
+            'Phone calls, no-answers and updates with amendments. Makes the activity timeline rich and real.',
+          ],
+          [
+            'concept',
+            'New',
+            'Supervisor team dashboard',
+            'Caseload and overdue work by case manager as a chart, with reassignment. Shows a second role doing real work.',
+          ],
+          [
+            'concept',
+            'New',
+            'Member portal preview',
+            'A phone-sized view of what the member sees, switchable from the demo user menu. Shows privacy thinking, not just CRUD.',
+          ],
+          [
+            'concept',
+            'New',
+            'Richer seed and calendar',
+            'Appointments, rides and documents, plus a week view of follow-ups. More texture on every screen with no new rules.',
+          ],
+        ];
+        document.getElementById('ideas').innerHTML = I.map(
+          ([c, t, h, p]) => `<li><span class="tag ${c}">${t}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`,
+        ).join('');
+      }
+    </script>
+  </body>
+</html>
