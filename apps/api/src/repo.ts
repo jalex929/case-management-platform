@@ -1,0 +1,449 @@
+/**
+ * Data access. SQL lives here and nowhere else. Every write records its ActivityEvent in the same
+ * transaction, so the timeline can never disagree with the data (ADR 0004).
+ *
+ * The SQL "overdue" condition mirrors isOverdue() from contracts; test/consistency.test.ts checks
+ * that the two agree on every seeded task.
+ */
+import {
+  applyTaskStatus,
+  attentionReasons,
+  isOverdue,
+  type ActivityEvent,
+  type CaseDetail,
+  type CaseQueueQuery,
+  type CaseQueueRow,
+  type CaseSort,
+  type CaseStatus,
+  type DateOnly,
+  type Priority,
+  type Role,
+  type TaskCreate,
+  type TaskPatch,
+  type TaskQuery,
+  type TaskStatus,
+  type TaskWithMember,
+  type User,
+  LABELS,
+} from 'contracts';
+import { nextId, type Db } from './db.ts';
+import { conflict, forbidden, invalid, notFound } from './errors.ts';
+
+const ACTIVE = `status IN ('open','in_progress')`;
+
+const CASE_BASE = `
+WITH t AS (
+  SELECT case_id,
+    SUM(CASE WHEN ${ACTIVE} THEN 1 ELSE 0 END) AS open_count,
+    SUM(CASE WHEN ${ACTIVE} AND due_date IS NOT NULL AND due_date < @today THEN 1 ELSE 0 END) AS overdue_count,
+    MIN(CASE WHEN ${ACTIVE} THEN due_date END) AS next_follow_up
+  FROM tasks GROUP BY case_id
+),
+a AS (SELECT case_id, MAX(occurred_at) AS last_activity FROM activity_events GROUP BY case_id)
+SELECT c.id, c.member_id, c.assigned_user_id, c.status, c.priority, c.summary, c.opened_at, c.updated_at, c.version,
+  m.first_name, m.last_name, m.preferred_name, m.preferred_contact_method, m.date_of_birth, m.created_at AS member_created_at,
+  u.display_name AS assignee_name, u.role AS assignee_role,
+  COALESCE(t.open_count, 0) AS open_count, COALESCE(t.overdue_count, 0) AS overdue_count, t.next_follow_up,
+  COALESCE(a.last_activity, c.opened_at) AS last_activity
+FROM cases c
+JOIN members m ON m.id = c.member_id
+LEFT JOIN users u ON u.id = c.assigned_user_id
+LEFT JOIN t ON t.case_id = c.id
+LEFT JOIN a ON a.case_id = c.id`;
+
+interface CaseSqlRow {
+  id: string;
+  member_id: string;
+  assigned_user_id: string | null;
+  status: CaseStatus;
+  priority: Priority;
+  summary: string;
+  opened_at: string;
+  updated_at: string;
+  version: number;
+  first_name: string;
+  last_name: string;
+  preferred_name: string | null;
+  preferred_contact_method: CaseDetail['member']['preferredContactMethod'];
+  date_of_birth: string;
+  member_created_at: string;
+  assignee_name: string | null;
+  assignee_role: Role | null;
+  open_count: number;
+  overdue_count: number;
+  next_follow_up: string | null;
+  last_activity: string;
+}
+
+const SORT_SQL: Record<CaseSort, string> = {
+  nextFollowUp: 'next_follow_up IS NULL, next_follow_up ASC',
+  '-nextFollowUp': 'next_follow_up IS NULL, next_follow_up DESC',
+  lastActivity: 'last_activity ASC',
+  '-lastActivity': 'last_activity DESC',
+  memberName: 'last_name COLLATE NOCASE ASC, first_name COLLATE NOCASE ASC',
+  '-memberName': 'last_name COLLATE NOCASE DESC, first_name COLLATE NOCASE DESC',
+};
+
+export const displayName = (r: { first_name: string; last_name: string; preferred_name: string | null }) =>
+  `${r.preferred_name ?? r.first_name} ${r.last_name}`;
+
+const assigneeOf = (r: CaseSqlRow): User | null =>
+  r.assigned_user_id ? { id: r.assigned_user_id, displayName: r.assignee_name ?? '', role: r.assignee_role ?? 'case_manager' } : null;
+
+function toQueueRow(r: CaseSqlRow): CaseQueueRow {
+  return {
+    caseId: r.id,
+    member: { id: r.member_id, displayName: displayName(r) },
+    assignee: assigneeOf(r),
+    status: r.status,
+    priority: r.priority,
+    lastActivityAt: r.last_activity,
+    nextFollowUp: r.next_follow_up,
+    openTaskCount: r.open_count,
+    overdueTaskCount: r.overdue_count,
+    attention: attentionReasons({ overdueTaskCount: r.overdue_count }),
+  };
+}
+
+function toCaseDetail(r: CaseSqlRow): CaseDetail {
+  return {
+    id: r.id,
+    member: {
+      id: r.member_id,
+      firstName: r.first_name,
+      lastName: r.last_name,
+      preferredName: r.preferred_name,
+      preferredContactMethod: r.preferred_contact_method,
+      dateOfBirth: r.date_of_birth,
+      createdAt: r.member_created_at,
+    },
+    assignee: assigneeOf(r),
+    status: r.status,
+    priority: r.priority,
+    summary: r.summary,
+    openedAt: r.opened_at,
+    updatedAt: r.updated_at,
+    lastActivityAt: r.last_activity,
+    nextFollowUp: r.next_follow_up,
+    openTaskCount: r.open_count,
+    overdueTaskCount: r.overdue_count,
+    version: r.version,
+    attention: attentionReasons({ overdueTaskCount: r.overdue_count }),
+  };
+}
+
+function csv<T extends string>(value: string | undefined, allowed: readonly T[], field: string): T[] {
+  if (!value) return [];
+  const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
+  const bad = parts.filter((p) => !allowed.includes(p as T));
+  if (bad.length) throw invalid(`Unknown ${field}: ${bad.join(', ')}`, { [field]: `Allowed: ${allowed.join(', ')}` });
+  return parts as T[];
+}
+
+const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+export function createRepo(db: Db) {
+  const userById = db.prepare('SELECT id, display_name AS displayName, role FROM users WHERE id = ?');
+
+  function getUser(id: string): User | undefined {
+    return userById.get(id) as User | undefined;
+  }
+
+  function listUsers(): User[] {
+    return db.prepare('SELECT id, display_name AS displayName, role FROM users ORDER BY role, display_name').all() as User[];
+  }
+
+  function caseRow(id: string, today: DateOnly): CaseSqlRow | undefined {
+    return db.prepare(`SELECT * FROM (${CASE_BASE}) WHERE id = @id`).get({ today, id }) as CaseSqlRow | undefined;
+  }
+
+  function getCase(id: string, today: DateOnly): CaseDetail {
+    const r = caseRow(id, today);
+    if (!r) throw notFound(`Case ${id}`);
+    return toCaseDetail(r);
+  }
+
+  function listCases(q: CaseQueueQuery, me: User, today: DateOnly) {
+    const where: string[] = [];
+    const params: Record<string, unknown> = { today };
+    const statuses = csv(q.status, ['open', 'in_progress', 'on_hold', 'closed'] as const, 'status');
+    const priorities = csv(q.priority, ['low', 'normal', 'high'] as const, 'priority');
+    if (statuses.length) where.push(`status IN (${statuses.map((s) => `'${s}'`).join(',')})`);
+    if (priorities.length) where.push(`priority IN (${priorities.map((s) => `'${s}'`).join(',')})`);
+    if (q.assignee === 'unassigned') where.push('assigned_user_id IS NULL');
+    else if (q.assignee) {
+      where.push('assigned_user_id = @assignee');
+      params['assignee'] = q.assignee === 'me' ? me.id : q.assignee;
+    }
+    if (q.overdue) where.push('overdue_count > 0');
+    // Mirrors attentionReasons(): today the only rule is "has an overdue task".
+    if (q.needsAttention) where.push(`overdue_count > 0 AND status <> 'closed'`);
+    if (q.q?.trim()) {
+      params['q'] = `%${likeEscape(q.q.trim().toLowerCase())}%`;
+      where.push(
+        `(lower(first_name || ' ' || last_name) LIKE @q ESCAPE '\\' OR lower(COALESCE(preferred_name,'') || ' ' || last_name) LIKE @q ESCAPE '\\'
+          OR lower(member_id) LIKE @q ESCAPE '\\' OR lower(id) LIKE @q ESCAPE '\\')`,
+      );
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const page = q.page ?? 1;
+    const pageSize = q.pageSize ?? 25;
+    const total = (db.prepare(`SELECT count(*) AS n FROM (${CASE_BASE}) ${whereSql}`).get(params) as { n: number }).n;
+    const rows = db
+      .prepare(`SELECT * FROM (${CASE_BASE}) ${whereSql} ORDER BY ${SORT_SQL[q.sort ?? 'nextFollowUp']}, id LIMIT @limit OFFSET @offset`)
+      .all({ ...params, limit: pageSize, offset: (page - 1) * pageSize }) as CaseSqlRow[];
+    return { items: rows.map(toQueueRow), total, page, pageSize };
+  }
+
+  // ---------- tasks ----------
+  interface TaskSqlRow {
+    id: string;
+    case_id: string;
+    assigned_user_id: string;
+    assignee_name: string;
+    assignee_role: Role;
+    title: string;
+    description: string;
+    status: TaskStatus;
+    priority: Priority;
+    due_date: string | null;
+    completed_at: string | null;
+    created_at: string;
+    updated_at: string;
+    version: number;
+    first_name: string;
+    last_name: string;
+    preferred_name: string | null;
+  }
+  const TASK_BASE = `SELECT t.*, u.display_name AS assignee_name, u.role AS assignee_role, m.first_name, m.last_name, m.preferred_name
+    FROM tasks t JOIN users u ON u.id = t.assigned_user_id JOIN cases c ON c.id = t.case_id JOIN members m ON m.id = c.member_id`;
+
+  const toTask = (r: TaskSqlRow, today: DateOnly): TaskWithMember => ({
+    id: r.id,
+    caseId: r.case_id,
+    assignee: { id: r.assigned_user_id, displayName: r.assignee_name, role: r.assignee_role },
+    title: r.title,
+    description: r.description,
+    status: r.status,
+    priority: r.priority,
+    dueDate: r.due_date,
+    completedAt: r.completed_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    version: r.version,
+    overdue: isOverdue({ status: r.status, dueDate: r.due_date }, today),
+    memberDisplayName: displayName(r),
+  });
+
+  function getTask(id: string, today: DateOnly): TaskWithMember {
+    const r = db.prepare(`${TASK_BASE} WHERE t.id = ?`).get(id) as TaskSqlRow | undefined;
+    if (!r) throw notFound(`Task ${id}`);
+    return toTask(r, today);
+  }
+
+  function listTasks(q: TaskQuery, me: User, today: DateOnly) {
+    const where: string[] = [];
+    const params: Record<string, unknown> = { today };
+    if (q.caseId) {
+      where.push('t.case_id = @caseId');
+      params['caseId'] = q.caseId;
+    }
+    if (q.assignee) {
+      where.push('t.assigned_user_id = @assignee');
+      params['assignee'] = q.assignee === 'me' ? me.id : q.assignee;
+    }
+    const statuses = csv(q.status, ['open', 'in_progress', 'completed', 'cancelled'] as const, 'status');
+    if (statuses.length) where.push(`t.status IN (${statuses.map((s) => `'${s}'`).join(',')})`);
+    if (q.overdue) where.push(`t.${ACTIVE} AND t.due_date IS NOT NULL AND t.due_date < @today`);
+    if (q.upcoming) {
+      where.push(`t.${ACTIVE} AND t.due_date >= @today AND t.due_date <= date(@today, '+7 days')`);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const dir = q.sort === '-dueDate' ? 'DESC' : 'ASC';
+    const page = q.page ?? 1;
+    const pageSize = q.pageSize ?? 25;
+    const total = (db.prepare(`SELECT count(*) AS n FROM (${TASK_BASE} ${whereSql})`).get(params) as { n: number }).n;
+    const rows = db
+      .prepare(`${TASK_BASE} ${whereSql} ORDER BY t.due_date IS NULL, t.due_date ${dir}, t.id LIMIT @limit OFFSET @offset`)
+      .all({ ...params, limit: pageSize, offset: (page - 1) * pageSize }) as TaskSqlRow[];
+    return { items: rows.map((r) => toTask(r, today)), total, page, pageSize };
+  }
+
+  // ---------- permissions (enforced here, not just hidden in the UI) ----------
+  function assertCanWriteCase(me: User, caseId: string, today: DateOnly) {
+    const c = caseRow(caseId, today);
+    if (!c) throw notFound(`Case ${caseId}`);
+    if (me.role === 'supervisor') return c;
+    if (me.role === 'case_manager' && c.assigned_user_id === me.id) return c;
+    throw forbidden(
+      me.role === 'administrator'
+        ? 'Administrators cannot change case work in this demo.'
+        : 'Only the assigned case manager or a supervisor can change work on this case.',
+    );
+  }
+
+  function assertAssignable(userId: string): User {
+    const u = getUser(userId);
+    if (!u || u.role === 'administrator') throw invalid('Choose a case manager or supervisor.', { assignedUserId: 'Not assignable' });
+    return u;
+  }
+
+  const insEvent = db.prepare(
+    'INSERT INTO activity_events(id, case_id, type, actor_id, occurred_at, subject_kind, subject_id, summary) VALUES (?,?,?,?,?,?,?,?)',
+  );
+  const recordEvent = (caseId: string, type: string, actor: User, when: string, kind: string, id: string, summary: string) =>
+    insEvent.run(nextId(db, 'event', 'EVT-', 7), caseId, type, actor.id, when, kind, id, summary);
+
+  function createTask(input: TaskCreate, me: User, now: string, today: DateOnly): TaskWithMember {
+    return db.transaction(() => {
+      const c = assertCanWriteCase(me, input.caseId, today);
+      if (c.status === 'closed') throw invalid('This case is closed. Reopen it before adding tasks.');
+      const assignee = assertAssignable(input.assignedUserId ?? me.id);
+      const id = nextId(db, 'task', 'TSK-', 6);
+      const title = input.title.trim();
+      if (!title) throw invalid('Enter a task title.', { title: 'Required' });
+      db.prepare(
+        `INSERT INTO tasks(id, case_id, assigned_user_id, created_by, title, description, status, priority, due_date, completed_at, created_at, updated_at, version)
+         VALUES (?,?,?,?,?,?, 'open', ?, ?, NULL, ?, ?, 1)`,
+      ).run(id, input.caseId, assignee.id, me.id, title, input.description?.trim() ?? '', input.priority ?? 'normal', input.dueDate, now, now);
+      recordEvent(input.caseId, 'task_created', me, now, 'task', id, `Task created: ${title} (due ${input.dueDate})`);
+      return getTask(id, today);
+    })();
+  }
+
+  function updateTask(id: string, patch: TaskPatch, me: User, now: string, today: DateOnly): TaskWithMember {
+    return db.transaction(() => {
+      const before = getTask(id, today);
+      assertCanWriteCase(me, before.caseId, today);
+      if (patch.version !== before.version) throw conflict(before);
+
+      const changes: string[] = [];
+      let type = 'task_updated';
+      const next = { ...before };
+      if (patch.title !== undefined && patch.title.trim() !== before.title) {
+        if (!patch.title.trim()) throw invalid('Enter a task title.', { title: 'Required' });
+        next.title = patch.title.trim();
+        changes.push('title');
+      }
+      if (patch.description !== undefined && patch.description !== before.description) {
+        next.description = patch.description;
+        changes.push('description');
+      }
+      if (patch.priority !== undefined && patch.priority !== before.priority) {
+        next.priority = patch.priority;
+        changes.push(`priority to ${LABELS.priority[patch.priority]}`);
+      }
+      if (patch.dueDate !== undefined && patch.dueDate !== before.dueDate) {
+        next.dueDate = patch.dueDate;
+        changes.push(`due date to ${patch.dueDate ?? 'none'}`);
+      }
+      if (patch.assignedUserId !== undefined && patch.assignedUserId !== before.assignee.id) {
+        const u = assertAssignable(patch.assignedUserId);
+        next.assignee = u;
+        changes.push(`assignee to ${u.displayName}`);
+      }
+      if (patch.status !== undefined && patch.status !== before.status) {
+        const s = applyTaskStatus(before, patch.status, now);
+        next.status = s.status;
+        next.completedAt = s.completedAt;
+        type =
+          s.status === 'completed' ? 'task_completed'
+          : s.status === 'cancelled' ? 'task_cancelled'
+          : before.status === 'completed' || before.status === 'cancelled' ? 'task_reopened'
+          : 'task_updated';
+        if (type === 'task_updated') changes.push(`status to ${LABELS.taskStatus[s.status]}`);
+      }
+      if (!changes.length && type === 'task_updated') return before; // nothing changed: no new version, no event
+
+      db.prepare(
+        `UPDATE tasks SET title=?, description=?, priority=?, due_date=?, assigned_user_id=?, status=?, completed_at=?, updated_at=?, version=version+1
+         WHERE id=? AND version=?`,
+      ).run(next.title, next.description, next.priority, next.dueDate, next.assignee.id, next.status, next.completedAt, now, id, before.version);
+
+      const verb =
+        type === 'task_completed' ? 'Task completed'
+        : type === 'task_cancelled' ? 'Task cancelled'
+        : type === 'task_reopened' ? 'Task reopened'
+        : 'Task updated';
+      const detail = changes.length ? `: ${next.title} (${changes.join(', ')})` : `: ${next.title}`;
+      recordEvent(before.caseId, type, me, now, 'task', id, verb + detail);
+      return getTask(id, today);
+    })();
+  }
+
+  // ---------- activity ----------
+  function listActivity(opts: { caseId?: string; assignee?: string; page: number; pageSize: number }) {
+    const where: string[] = [];
+    const params: Record<string, unknown> = {};
+    if (opts.caseId) {
+      where.push('e.case_id = @caseId');
+      params['caseId'] = opts.caseId;
+    }
+    if (opts.assignee) {
+      where.push('c.assigned_user_id = @assignee');
+      params['assignee'] = opts.assignee;
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const from = `FROM activity_events e JOIN users u ON u.id = e.actor_id JOIN cases c ON c.id = e.case_id JOIN members m ON m.id = c.member_id ${whereSql}`;
+    const total = (db.prepare(`SELECT count(*) AS n ${from}`).get(params) as { n: number }).n;
+    const rows = db
+      .prepare(
+        `SELECT e.*, u.display_name, u.role, m.first_name, m.last_name, m.preferred_name ${from} ORDER BY e.occurred_at DESC, e.id DESC LIMIT @limit OFFSET @offset`,
+      )
+      .all({ ...params, limit: opts.pageSize, offset: (opts.page - 1) * opts.pageSize }) as Array<{
+      id: string;
+      case_id: string;
+      type: ActivityEvent['type'];
+      actor_id: string;
+      display_name: string;
+      role: Role;
+      occurred_at: string;
+      subject_kind: string;
+      subject_id: string;
+      summary: string;
+      first_name: string;
+      last_name: string;
+      preferred_name: string | null;
+    }>;
+    const items: ActivityEvent[] = rows.map((r) => ({
+      id: r.id,
+      caseId: r.case_id,
+      memberDisplayName: displayName(r),
+      type: r.type,
+      actor: { id: r.actor_id, displayName: r.display_name, role: r.role },
+      occurredAt: r.occurred_at,
+      subject: { kind: r.subject_kind, id: r.subject_id },
+      summary: r.summary,
+    }));
+    return { items, total, page: opts.page, pageSize: opts.pageSize };
+  }
+
+  // ---------- dashboard ----------
+  function dashboard(me: User, now: string, today: DateOnly) {
+    const mine = listCases({ assignee: me.id, pageSize: 100_000 }, me, today).items.filter((c) => c.status !== 'closed');
+    const overdue = listTasks({ assignee: me.id, overdue: true, pageSize: 1 }, me, today).total;
+    const upcoming = listTasks({ assignee: me.id, upcoming: true, pageSize: 8 }, me, today);
+    const priorityWork = mine
+      .filter((c) => c.attention.length)
+      .sort((a, b) => b.overdueTaskCount - a.overdueTaskCount || (a.nextFollowUp ?? '').localeCompare(b.nextFollowUp ?? ''))
+      .slice(0, 8)
+      .flatMap((c) => c.attention.map((reason) => ({ caseId: c.caseId, memberDisplayName: c.member.displayName, reason })));
+    return {
+      asOf: now,
+      today,
+      metrics: {
+        activeCases: mine.length,
+        needsAttention: mine.filter((c) => c.attention.length).length,
+        overdueTasks: overdue,
+        upcomingFollowUps: upcoming.total,
+      },
+      priorityWork,
+      upcomingTasks: upcoming.items,
+      recentActivity: listActivity({ assignee: me.id, page: 1, pageSize: 8 }).items,
+    };
+  }
+
+  return { getUser, listUsers, getCase, listCases, getTask, listTasks, createTask, updateTask, listActivity, dashboard };
+}
+
+export type Repo = ReturnType<typeof createRepo>;

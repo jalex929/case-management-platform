@@ -1,0 +1,148 @@
+/**
+ * Deterministic synthetic data. Same seed + same "today" = same database, so tests and screenshots
+ * are repeatable. Every name is invented (surnames are made-up compounds) and every id is
+ * obviously synthetic (MBR-, CASE-, TSK-). No real people, no real clinical content.
+ */
+import { addDays, type DateOnly } from 'contracts';
+import { nextId, type Db } from '../db.ts';
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const FIRST = [
+  'Avery', 'Jordan', 'Riley', 'Morgan', 'Casey', 'Quinn', 'Rowan', 'Harper', 'Emerson', 'Sage',
+  'Marisol', 'Theo', 'Imani', 'Dmitri', 'Lena', 'Mateo', 'Priya', 'Owen', 'Noor', 'Calvin',
+  'Beatrix', 'Kenji', 'Delia', 'Hector', 'Ines', 'Tobias', 'Wren', 'Yusuf', 'Odette', 'Silas',
+  'Lucia', 'Bram', 'Nadia', 'Felix', 'Ada', 'Ruben', 'Maeve', 'Idris', 'Clara', 'Elio',
+];
+const SURNAME_A = ['Bright', 'Fern', 'Quill', 'Marrow', 'Ash', 'Thistle', 'Cobble', 'Willow', 'Hollow', 'Lark', 'Pebble', 'Moss', 'Amber', 'Brook', 'Copper', 'Frost'];
+const SURNAME_B = ['water', 'by', 'stone', 'field', 'wick', 'more', 'dale', 'worth', 'ridge', 'hart', 'vale', 'combe'];
+const PREFERRED = ['Avi', 'Jo', 'Ri', 'Mo', 'Cass', 'Q', 'Teddy', 'Lu'];
+const CONTACT = ['phone', 'phone', 'phone', 'email', 'text', 'text', 'mail'] as const;
+
+const SUMMARIES = [
+  'Coordinating transportation for recurring appointments.',
+  'Recently moved; updating contact details and appointment schedule.',
+  'Follow-up on referral to community support services.',
+  'Arranging home support visits and confirming schedule.',
+  'Reviewing communication preferences after missed contacts.',
+  'Supporting appointment coordination across two providers.',
+  'Checking in after a change in daily living support needs.',
+  'Confirming enrollment paperwork with the member.',
+];
+const TASK_TITLES = [
+  'Call member to confirm appointment',
+  'Follow up on transportation request',
+  'Send updated contact form',
+  'Confirm home visit schedule',
+  'Check referral status with community partner',
+  'Second contact attempt',
+  'Review appointment coordination notes',
+  'Mail appointment reminder letter',
+  'Verify preferred contact method',
+];
+
+export const USERS = [
+  { id: 'USR-cm-alvarez', displayName: 'Dana Alvarez', role: 'case_manager' },
+  { id: 'USR-cm-okafor', displayName: 'Chris Okafor', role: 'case_manager' },
+  { id: 'USR-cm-lindqvist', displayName: 'Sam Lindqvist', role: 'case_manager' },
+  { id: 'USR-cm-moreau', displayName: 'Robin Moreau', role: 'case_manager' },
+  { id: 'USR-cm-tanaka', displayName: 'Alex Tanaka', role: 'case_manager' },
+  { id: 'USR-sup-reyes', displayName: 'Pat Reyes', role: 'supervisor' },
+  { id: 'USR-adm-novak', displayName: 'Jess Novak', role: 'administrator' },
+] as const;
+
+export const DEFAULT_USER_ID = 'USR-cm-alvarez';
+export const CASE_COUNT = 160;
+
+/** Fill an empty database. `now` anchors every generated date (ADR 0005). */
+export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }) {
+  const rand = mulberry32(opts.seed ?? 20261202);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)] as T;
+  const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
+  const at = (date: DateOnly, hour: number, minute = 0) =>
+    `${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00.000Z`;
+  const caseManagers = USERS.filter((u) => u.role === 'case_manager');
+
+  const insUser = db.prepare('INSERT INTO users(id, display_name, role) VALUES (?, ?, ?)');
+  const insMember = db.prepare(
+    'INSERT INTO members(id, first_name, last_name, preferred_name, preferred_contact_method, date_of_birth, created_at) VALUES (?,?,?,?,?,?,?)',
+  );
+  const insCase = db.prepare(
+    'INSERT INTO cases(id, member_id, assigned_user_id, status, priority, summary, opened_at, updated_at, version) VALUES (?,?,?,?,?,?,?,?,1)',
+  );
+  const insTask = db.prepare(
+    `INSERT INTO tasks(id, case_id, assigned_user_id, created_by, title, description, status, priority, due_date, completed_at, created_at, updated_at, version)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+  );
+  const insEvent = db.prepare(
+    'INSERT INTO activity_events(id, case_id, type, actor_id, occurred_at, subject_kind, subject_id, summary) VALUES (?,?,?,?,?,?,?,?)',
+  );
+  const event = (caseId: string, type: string, actor: string, when: string, kind: string, id: string, summary: string) =>
+    insEvent.run(nextId(db, 'event', 'EVT-', 7), caseId, type, actor, when, kind, id, summary);
+
+  db.transaction(() => {
+    for (const u of USERS) insUser.run(u.id, u.displayName, u.role);
+
+    for (let i = 0; i < CASE_COUNT; i++) {
+      const memberId = nextId(db, 'member', 'MBR-', 5);
+      const caseId = nextId(db, 'case', 'CASE-', 5);
+      const first = pick(FIRST);
+      const last = pick(SURNAME_A) + pick(SURNAME_B);
+      const openedDate = addDays(opts.today, -int(10, 400));
+      const opened = at(openedDate, int(14, 21), int(0, 59));
+      insMember.run(
+        memberId,
+        first,
+        last,
+        rand() < 0.15 ? pick(PREFERRED) : null,
+        pick(CONTACT),
+        `${int(1940, 2006)}-${String(int(1, 12)).padStart(2, '0')}-${String(int(1, 28)).padStart(2, '0')}`,
+        opened,
+      );
+
+      const r = rand();
+      const status = r < 0.35 ? 'open' : r < 0.75 ? 'in_progress' : r < 0.85 ? 'on_hold' : 'closed';
+      const assignee = rand() < 0.05 ? null : pick(caseManagers).id;
+      const p = rand();
+      const priority = p < 0.2 ? 'high' : p < 0.8 ? 'normal' : 'low';
+      const opener = assignee ?? 'USR-sup-reyes';
+      insCase.run(caseId, memberId, assignee, status, priority, pick(SUMMARIES), opened, opened);
+      event(caseId, 'case_opened', 'USR-sup-reyes', opened, 'case', caseId, `Case opened for ${first} ${last}`);
+
+      // Edge cases on purpose: some active cases have no tasks (empty states).
+      const taskCount = status === 'closed' ? int(1, 3) : rand() < 0.12 ? 0 : int(1, 5);
+      for (let t = 0; t < taskCount; t++) {
+        const taskId = nextId(db, 'task', 'TSK-', 6);
+        const createdDate = addDays(opts.today, -int(1, Math.min(60, Math.max(2, daysBetween(openedDate, opts.today)))));
+        const created = at(createdDate, int(14, 22), int(0, 59));
+        const due = addDays(opts.today, int(-20, 25));
+        let tStatus: string;
+        if (status === 'closed') tStatus = rand() < 0.8 ? 'completed' : 'cancelled';
+        else {
+          const s = rand();
+          tStatus = s < 0.5 ? 'open' : s < 0.7 ? 'in_progress' : s < 0.93 ? 'completed' : 'cancelled';
+        }
+        const owner = assignee ?? pick(caseManagers).id;
+        const completedAt = tStatus === 'completed' ? at(due < opts.today ? due : addDays(opts.today, -1), int(15, 22)) : null;
+        const completedSafe = completedAt && completedAt < created ? created : completedAt;
+        const title = pick(TASK_TITLES);
+        insTask.run(taskId, caseId, owner, opener, title, '', tStatus, rand() < 0.2 ? 'high' : 'normal', due, completedSafe, created, completedSafe ?? created);
+        event(caseId, 'task_created', opener, created, 'task', taskId, `Task created: ${title}`);
+        if (completedSafe) event(caseId, 'task_completed', owner, completedSafe, 'task', taskId, `Task completed: ${title}`);
+      }
+    }
+  })();
+}
+
+function daysBetween(a: DateOnly, b: DateOnly): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
