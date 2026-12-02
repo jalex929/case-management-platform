@@ -72,7 +72,9 @@ export function openDb(file: string): Db {
 /** Next sequential id, e.g. nextId(db, 'task', 'TSK-', 6) -> TSK-000123. */
 export function nextId(db: Db, name: string, prefix: string, width: number): string {
   const row = db
-    .prepare('INSERT INTO counters(name, value) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET value = value + 1 RETURNING value')
+    .prepare(
+      'INSERT INTO counters(name, value) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET value = value + 1 RETURNING value',
+    )
     .get(name) as { value: number };
   return prefix + String(row.value).padStart(width, '0');
 }

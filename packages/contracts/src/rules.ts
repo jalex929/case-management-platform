@@ -2,7 +2,7 @@
  * Business rules shared by the API and the web app. Pure functions only: no I/O, no clock.
  * "Today" is always passed in, so the rules are deterministic and testable (see ADR 0005).
  */
-import type { AttentionReason, TaskStatus } from './schemas.ts';
+import type { AttentionReason, TaskStatus } from './schemas';
 
 /** A calendar date with no time or timezone: YYYY-MM-DD. */
 export type DateOnly = string;
@@ -19,9 +19,7 @@ export function isDateOnly(value: string): boolean {
 /** The calendar date at `now` in `timeZone`. */
 export function todayIn(now: Date, timeZone: string): DateOnly {
   // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
-    now,
-  );
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
 export function addDays(date: DateOnly, days: number): DateOnly {
@@ -46,7 +44,10 @@ export const UPCOMING_DAYS = 7;
 /** Active and due from today through the next 7 days. */
 export function isUpcoming(task: { status: TaskStatus; dueDate: DateOnly | null }, today: DateOnly): boolean {
   return (
-    isActiveTask(task) && task.dueDate !== null && task.dueDate >= today && task.dueDate <= addDays(today, UPCOMING_DAYS)
+    isActiveTask(task) &&
+    task.dueDate !== null &&
+    task.dueDate >= today &&
+    task.dueDate <= addDays(today, UPCOMING_DAYS)
   );
 }
 

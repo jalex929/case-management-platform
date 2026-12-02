@@ -4,7 +4,7 @@ Status: **proposed, awaiting Jay's review** (2026-12-02). This answers the brief
 
 ## 1. The product in one paragraph
 
-Case Management Platform is the screen a case manager keeps open all day. It answers three questions: *what needs me now*, *what is going on with this member*, and *what did I just do and what happens next*. Each primary journey step must be recorded and persist across a refresh, without leaving the keyboard:
+Case Management Platform is the screen a case manager keeps open all day. It answers three questions: _what needs me now_, _what is going on with this member_, and _what did I just do and what happens next_. Each primary journey step must be recorded and persist across a refresh, without leaving the keyboard:
 
 1. Dashboard (what needs attention)
 2. Queue (find the member)
@@ -19,18 +19,18 @@ Everything else in the MVP deepens one of those steps.
 
 One repo with npm workspaces:
 
-| Part | Choice | Why |
-|---|---|---|
-| Web app | **Angular 22.3** (current stable) + **Angular Material 22.3**, zoneless, standalone, strict, OnPush | Current majors; zoneless is the default since v21 |
-| Language | **TypeScript 6.0.x** | Angular 22 requires `>=6.0 <6.1`. Do **not** take TS 7 yet |
-| Runtime | **Node 24 LTS** | Angular 22 needs Node `^22.22.3 \|\| ^24.15.0`; this machine has 22.12.0 (see question 2) |
-| API | **Fastify 5** + TypeBox schemas + `@fastify/swagger` | Schemas validate requests *and* generate the OpenAPI doc, so the contract cannot drift from the code |
-| Database | **SQLite via `better-sqlite3`** | Synchronous, transactional, fast, zero setup; one file per environment |
-| Shared contracts | `packages/contracts`: TypeBox schemas → TS types used by both API and Angular | One source of truth for the REST boundary |
-| Unit/component tests | **Vitest** (Angular's default runner since v21) + Angular Testing Library style | One runner across web, API and contracts |
-| API integration tests | Vitest + `fastify.inject()` against a fresh in-memory DB per test | No ports, deterministic |
-| E2E + accessibility | **Playwright 1.65** + `@axe-core/playwright` | Brief requirement |
-| State | Signals in feature-level store services; RxJS for HTTP; no NgRx | Brief guidance; see ADR 0003 |
+| Part                  | Choice                                                                                              | Why                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Web app               | **Angular 22.3** (current stable) + **Angular Material 22.3**, zoneless, standalone, strict, OnPush | Current majors; zoneless is the default since v21                                                    |
+| Language              | **TypeScript 6.0.x**                                                                                | Angular 22 requires `>=6.0 <6.1`. Do **not** take TS 7 yet                                           |
+| Runtime               | **Node 24 LTS**                                                                                     | Angular 22 needs Node `^22.22.3 \|\| ^24.15.0`; this machine has 22.12.0 (see question 2)            |
+| API                   | **Fastify 5** + TypeBox schemas + `@fastify/swagger`                                                | Schemas validate requests _and_ generate the OpenAPI doc, so the contract cannot drift from the code |
+| Database              | **SQLite via `better-sqlite3`**                                                                     | Synchronous, transactional, fast, zero setup; one file per environment                               |
+| Shared contracts      | `packages/contracts`: TypeBox schemas → TS types used by both API and Angular                       | One source of truth for the REST boundary                                                            |
+| Unit/component tests  | **Vitest** (Angular's default runner since v21) + Angular Testing Library style                     | One runner across web, API and contracts                                                             |
+| API integration tests | Vitest + `fastify.inject()` against a fresh in-memory DB per test                                   | No ports, deterministic                                                                              |
+| E2E + accessibility   | **Playwright 1.65** + `@axe-core/playwright`                                                        | Brief requirement                                                                                    |
+| State                 | Signals in feature-level store services; RxJS for HTTP; no NgRx                                     | Brief guidance; see ADR 0003                                                                         |
 
 **Deliberate defaults the brief leaves open:**
 
@@ -89,41 +89,43 @@ Case 1─* ActivityEvent (actor: User, subject: any entity type + id)
 
 ## 5. API contract
 
-The first cut is in `docs/api/openapi.yaml`, covering the vertical slice in full. The rest of the endpoints from the brief are listed so the shape is visible. Once the API exists, that file is *generated* from the TypeBox schemas, and this hand-written version becomes the reference the code is checked against.
+The first cut is in `docs/api/openapi.yaml`, covering the vertical slice in full. The rest of the endpoints from the brief are listed so the shape is visible. Once the API exists, that file is _generated_ from the TypeBox schemas, and this hand-written version becomes the reference the code is checked against.
 
 ## 6. Shared component inventory
 
 Build them in this order. Each component is built when the first screen needs it, not all up front.
 
-| Component | First needed by | Notes |
-|---|---|---|
-| App shell (skip link, nav, landmarks, route announcer) | Slice 1 | Route changes move focus to the page `h1` and announce the title |
-| Page header | Slice 1 | |
-| Status badge | Slice 1 | Text + icon + color; never color alone |
-| Priority indicator | Slice 1 | Same rule |
-| Metric card | Slice 1 | Is a link to the filtered view |
-| Data table wrapper | Slice 1 | `mat-table` + sort announcements + paginator labels + loading/empty/error slots |
-| Filter toolbar + search input | Slice 1 | Synced to URL query parameters; debounced |
-| Empty / error / loading skeleton | Slice 1 | Error state has a Retry action |
-| Member context header | Slice 1 | |
-| Section nav (member tabs) | Slice 1 | Route-driven tabs |
-| Task card / task form dialog | Slice 1 | Dialog returns focus to its opener |
-| Form field wrapper + validation summary | Slice 1 (task form) | Summary links focus each field |
-| Confirmation dialog | Slice 2 | |
-| Timeline item | Slice 2 | |
-| Section header | Slice 2 | |
+| Component                                              | First needed by     | Notes                                                                           |
+| ------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------- |
+| App shell (skip link, nav, landmarks, route announcer) | Slice 1             | Route changes move focus to the page `h1` and announce the title                |
+| Page header                                            | Slice 1             |                                                                                 |
+| Status badge                                           | Slice 1             | Text + icon + color; never color alone                                          |
+| Priority indicator                                     | Slice 1             | Same rule                                                                       |
+| Metric card                                            | Slice 1             | Is a link to the filtered view                                                  |
+| Data table wrapper                                     | Slice 1             | `mat-table` + sort announcements + paginator labels + loading/empty/error slots |
+| Filter toolbar + search input                          | Slice 1             | Synced to URL query parameters; debounced                                       |
+| Empty / error / loading skeleton                       | Slice 1             | Error state has a Retry action                                                  |
+| Member context header                                  | Slice 1             |                                                                                 |
+| Section nav (member tabs)                              | Slice 1             | Route-driven tabs                                                               |
+| Task card / task form dialog                           | Slice 1             | Dialog returns focus to its opener                                              |
+| Form field wrapper + validation summary                | Slice 1 (task form) | Summary links focus each field                                                  |
+| Confirmation dialog                                    | Slice 2             |                                                                                 |
+| Timeline item                                          | Slice 2             |                                                                                 |
+| Section header                                         | Slice 2             |                                                                                 |
 
 Each component gets a short doc in `docs/components/` covering what the brief lists: purpose, inputs/outputs, states, accessibility behavior, usage and constraints.
 
 ## 7. Backlog with acceptance criteria
 
 **Milestone 0, repo foundation (½ day)**
+
 - Node 24 installed and workspaces scaffolded. Angular + Material run, the API runs, and `npm test` runs one test in each package.
 - CI runs install, format check, lint, type check, unit, API tests and build. Playwright joins in Milestone 1.
 
 **Milestone 1, vertical slice: "create a follow-up task and see it everywhere"**
-- *API:* schema, deterministic seed (6 users, 160 members/cases, tasks spread over −30…+30 days), and the endpoints `GET /dashboard/summary`, `GET /cases` (paging/filter/sort), `GET /cases/:id`, `GET /cases/:id/tasks`, `POST /tasks`, `PATCH /tasks/:id`, `GET /cases/:id/activity`, `GET /users`, `GET /me`.
-- *Web:* shell, dashboard (4 metrics + priority list + upcoming tasks), queue (search, 4 filters, 3 sorts, paging, URL state), member workspace (header + Overview + Tasks tabs), and the create/complete task dialog.
+
+- _API:_ schema, deterministic seed (6 users, 160 members/cases, tasks spread over −30…+30 days), and the endpoints `GET /dashboard/summary`, `GET /cases` (paging/filter/sort), `GET /cases/:id`, `GET /cases/:id/tasks`, `POST /tasks`, `PATCH /tasks/:id`, `GET /cases/:id/activity`, `GET /users`, `GET /me`.
+- _Web:_ shell, dashboard (4 metrics + priority list + upcoming tasks), queue (search, 4 filters, 3 sorts, paging, URL state), member workspace (header + Overview + Tasks tabs), and the create/complete task dialog.
 - **Accepted when** a Playwright test, using only the keyboard, does all of the following:
   - opens the dashboard and follows "Overdue tasks"
   - finds a seeded member by search and opens the case

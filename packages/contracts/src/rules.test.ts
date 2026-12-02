@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  addDays,
-  applyTaskStatus,
-  attentionReasons,
-  isDateOnly,
-  isOverdue,
-  isUpcoming,
-  todayIn,
-} from './rules.ts';
+import { addDays, applyTaskStatus, attentionReasons, isDateOnly, isOverdue, isUpcoming, todayIn } from './rules';
 
 describe('dates', () => {
   it('todayIn uses the demo timezone, not UTC', () => {
@@ -71,9 +63,7 @@ describe('applyTaskStatus keeps completedAt consistent with status', () => {
   });
   it('keeps the original completedAt if already completed', () => {
     const earlier = '2026-11-01T10:00:00.000Z';
-    expect(applyTaskStatus({ status: 'completed', completedAt: earlier }, 'completed', now).completedAt).toBe(
-      earlier,
-    );
+    expect(applyTaskStatus({ status: 'completed', completedAt: earlier }, 'completed', now).completedAt).toBe(earlier);
   });
 });
 

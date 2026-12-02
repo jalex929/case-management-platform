@@ -16,3 +16,15 @@ Each entry records the date, the decision and who made it:
   - Fastify 5.12
   - Playwright 1.65
 - **build default:** The job-positioning notes and deck YAML from the brief are kept out of this repo, because the repo may become public. They belong in deck-builder.
+
+## 2026-12-02: Milestone 1 build
+
+- **build default**: Node 24 runs from a user-level zip in `~/tools` because the system installer needed an admin prompt nobody was present to approve.
+- **build default**: npm 11 `allowScripts` approves only better-sqlite3 and esbuild.
+- **build default**: `contracts/web` is a browser entry with types, rules and labels only, so TypeBox stays out of the web bundle.
+- **build default**: `/api/context` gives the UI the server's today and time zone; the UI never uses the browser clock for "overdue".
+- **build default**: permissions are enforced in the API: supervisor full, case manager only on assigned cases, administrator read-only.
+- **build default**: E2E runs its own API on port 3100 with `FIXED_NOW` and a fresh database file so results are repeatable.
+- **build default**: the member workspace keeps one h1 that changes from "Loading case" to the member name; focus waits for the real name before moving.
+- **build default**: pressing Enter in the queue search goes through the same debounced stream as typing, so a stale search cannot fire after a case is opened.
+

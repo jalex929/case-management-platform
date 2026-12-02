@@ -17,6 +17,11 @@ export const forbidden = (message: string) => new HttpError(403, 'forbidden', me
 export const invalid = (message: string, fieldErrors?: Record<string, string>) =>
   new HttpError(400, 'validation_failed', message, fieldErrors ? { fieldErrors } : {});
 export const conflict = (current: unknown) =>
-  new HttpError(409, 'conflict', 'Someone else changed this record after you opened it. Reload to see the latest version.', {
-    current,
-  });
+  new HttpError(
+    409,
+    'conflict',
+    'Someone else changed this record after you opened it. Reload to see the latest version.',
+    {
+      current,
+    },
+  );

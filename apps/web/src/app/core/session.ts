@@ -1,0 +1,68 @@
+import { HttpHandlerFn, HttpRequest } from '@angular/common/http';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import type { User } from 'contracts/web';
+import { firstValueFrom } from 'rxjs';
+import { ApiClient } from './api';
+
+const STORAGE_KEY = 'cmp.demoUserId';
+export const DEFAULT_DEMO_USER = 'USR-cm-alvarez';
+
+/**
+ * Simulated sign-in (labelled as such in the UI). The chosen user is sent as X-Demo-User and the
+ * API checks permissions for every write. Also holds the server's "today", so date labels match
+ * the API even when its clock is frozen for tests and screenshots.
+ */
+@Injectable({ providedIn: 'root' })
+export class DemoSession {
+  private readonly api = inject(ApiClient);
+
+  readonly users = signal<User[]>([]);
+  readonly userId = signal<string>(readStoredUser());
+  readonly today = signal<string>(new Date().toISOString().slice(0, 10));
+  readonly timeZone = signal<string>('America/Chicago');
+  readonly user = computed(() => this.users().find((u) => u.id === this.userId()) ?? null);
+  /** Bumped whenever data changes, so open views know to refetch. */
+  readonly dataVersion = signal(0);
+
+  async init(): Promise<void> {
+    try {
+      const [users, ctx] = await Promise.all([
+        firstValueFrom(this.api.get<User[]>('/users')),
+        firstValueFrom(this.api.get<{ today: string; timeZone: string }>('/context')),
+      ]);
+      this.users.set(users);
+      this.today.set(ctx.today);
+      this.timeZone.set(ctx.timeZone);
+      if (!users.some((u) => u.id === this.userId())) this.switchUser(DEFAULT_DEMO_USER);
+    } catch {
+      // The shell shows a connection error; individual pages offer Retry.
+    }
+  }
+
+  switchUser(id: string): void {
+    this.userId.set(id);
+    try {
+      localStorage.setItem(STORAGE_KEY, id);
+    } catch {
+      /* storage unavailable: the choice lasts for this tab only */
+    }
+    this.dataChanged();
+  }
+
+  dataChanged(): void {
+    this.dataVersion.update((v) => v + 1);
+  }
+}
+
+function readStoredUser(): string {
+  try {
+    return localStorage.getItem(STORAGE_KEY) ?? DEFAULT_DEMO_USER;
+  } catch {
+    return DEFAULT_DEMO_USER;
+  }
+}
+
+export function demoUserInterceptor(req: HttpRequest<unknown>, next: HttpHandlerFn) {
+  const id = inject(DemoSession).userId();
+  return next(req.url.startsWith('/api/') ? req.clone({ setHeaders: { 'X-Demo-User': id } }) : req);
+}

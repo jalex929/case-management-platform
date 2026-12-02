@@ -1,0 +1,113 @@
+import { expect, test } from '@playwright/test';
+import { FIXTURES, settled } from './helpers';
+
+test.describe('case queue', () => {
+  test('dashboard metric opens the matching filtered queue', async ({ page }) => {
+    await page.goto('/dashboard');
+    await settled(page);
+    const needs = page.getByRole('link', { name: /Need attention/ });
+    const count = await needs.locator('.value').innerText();
+    await needs.click();
+    await expect(page).toHaveURL(/needsAttention=true/);
+    await expect(page.getByRole('status').filter({ hasText: new RegExp(`of ${count} matching case`) })).toBeVisible();
+  });
+
+  test('filters live in the URL and survive a refresh; reset clears them', async ({ page }) => {
+    await page.goto('/cases?assignee=all&priority=high&status=open');
+    await settled(page);
+    const rows = page.locator('tr.mat-mdc-row');
+    await expect(rows.first()).toBeVisible();
+    for (const r of await rows.all()) {
+      await expect(r).toContainText('High');
+      await expect(r).toContainText('Open');
+    }
+    const summary = await page.getByRole('status').first().innerText();
+    await page.reload();
+    await settled(page);
+    await expect(page.getByRole('status').first()).toHaveText(summary);
+
+    await page.getByRole('button', { name: 'Reset filters' }).first().click();
+    await expect(page).toHaveURL(/\/cases$/);
+  });
+
+  test('sorting by member name updates the URL and announces sort state', async ({ page }) => {
+    await page.goto('/cases?assignee=all');
+    await settled(page);
+    await page.getByRole('columnheader', { name: 'Member' }).getByRole('button', { name: 'Member' }).click();
+    await expect(page).toHaveURL(/sort=memberName/);
+    await expect(page.getByRole('columnheader', { name: /Member/ })).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  test('pagination moves through results', async ({ page }) => {
+    await page.goto('/cases?assignee=all');
+    await settled(page);
+    await expect(page.getByRole('status').first()).toContainText('Showing 1–25 of 160');
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(page.getByRole('status').first()).toContainText('Showing 26–50 of 160');
+  });
+
+  test('a search with no results explains why and offers a reset', async ({ page }) => {
+    await page.goto('/cases?q=zzzz-no-such-member');
+    await settled(page);
+    await expect(page.getByText('No cases match these filters')).toBeVisible();
+  });
+});
+
+test.describe('tasks', () => {
+  test('validation blocks an empty follow-up and links to the field', async ({ page }) => {
+    await page.goto(`/cases/${FIXTURES.busyCase.id}/overview`);
+    await settled(page);
+    await page.getByRole('button', { name: 'New follow-up' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New follow-up' });
+    await dialog.getByRole('button', { name: 'Save follow-up' }).click();
+    const summary = dialog.getByRole('alert');
+    await expect(summary).toContainText('Fix the following to save this task');
+    await summary.getByRole('link', { name: /Task: Enter what needs to happen/ }).click();
+    await expect(dialog.getByRole('textbox', { name: 'Task' })).toBeFocused();
+    await expect(dialog).toBeVisible(); // nothing was saved
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    // Focus returns to the button that opened the dialog.
+    await expect(page.getByRole('button', { name: 'New follow-up' })).toBeFocused();
+  });
+
+  test('completing a task updates the list and the activity timeline', async ({ page }) => {
+    await page.goto(`/cases/${FIXTURES.busyCase.id}/tasks`);
+    await settled(page);
+    const complete = page.getByRole('button', { name: 'Mark complete: Mail appointment reminder letter' });
+    await complete.click();
+    await expect(page.getByRole('button', { name: 'Reopen: Mail appointment reminder letter' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Activity' }).click();
+    await expect(page).toHaveURL(/\/activity$/);
+    await expect(page.locator('app-timeline-item').first()).toContainText(
+      'Task completed: Mail appointment reminder letter',
+    );
+    await expect(page.locator('app-timeline-item').first()).toContainText('Dana Alvarez');
+  });
+
+  test('another case manager can view but not change the case (API enforces it too)', async ({ page }) => {
+    await page.goto('/dashboard');
+    await settled(page);
+    await page.getByRole('combobox', { name: /Demo user/ }).click();
+    await page.getByRole('option', { name: 'Chris Okafor' }).click();
+    await page.goto(`/cases/${FIXTURES.busyCase.id}/tasks`);
+    await settled(page);
+    await expect(page.getByRole('note')).toContainText('View only');
+    await expect(page.getByRole('button', { name: 'New follow-up' })).toHaveCount(0);
+    const res = await page.request.post('/api/tasks', {
+      headers: { 'x-demo-user': 'USR-cm-okafor' },
+      data: { caseId: FIXTURES.busyCase.id, title: 'Sneaky', dueDate: '2026-12-05' },
+    });
+    expect(res.status()).toBe(403);
+    // Restore the default user for other tests in this browser context.
+    await page.getByRole('combobox', { name: /Demo user/ }).click();
+    await page.getByRole('option', { name: FIXTURES.user }).click();
+  });
+
+  test('unknown case shows a recoverable not-found state', async ({ page }) => {
+    await page.goto('/cases/CASE-99999/overview');
+    await expect(page.getByRole('alert')).toContainText('Case CASE-99999 was not found.');
+    await expect(page.getByRole('link', { name: 'Back to cases' })).toBeVisible();
+  });
+});

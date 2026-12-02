@@ -1,0 +1,84 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  margin-bottom: var(--space-4);
+
+  mat-form-field {
+    width: 11rem;
+  }
+  .search {
+    flex: 1 1 18rem;
+    width: auto;
+  }
+}
+
+.checks {
+  padding-bottom: var(--space-3);
+}
+
+.result-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 2.5rem;
+  margin-bottom: var(--space-2);
+  p {
+    margin: 0;
+  }
+  .count {
+    font-weight: 600;
+  }
+  .note {
+    color: var(--color-text-secondary);
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  transition: opacity var(--motion-fast);
+  &.is-updating {
+    opacity: 0.6;
+  }
+}
+
+table {
+  width: 100%;
+}
+
+th.mat-mdc-header-cell {
+  font-weight: 650;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+td.mat-mdc-cell {
+  padding-block: var(--space-2);
+  vertical-align: middle;
+}
+
+tr.mat-mdc-row:hover {
+  background: var(--color-surface-subtle);
+}
+
+.member-link {
+  font-weight: 600;
+}
+
+.sub {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.block-flag {
+  margin-left: var(--space-2);
+}

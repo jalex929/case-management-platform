@@ -74,7 +74,13 @@ export async function buildApp(opts: AppOptions) {
   // Simulated sign-in. Not real authentication, but every request is attributed and permissions
   // are checked server-side, the same way a real backend would have to.
   app.addHook('onRequest', async (req) => {
-    if (!req.url.startsWith('/api/') || req.url.startsWith('/api/users') || req.url.startsWith('/api/health')) return;
+    if (
+      !req.url.startsWith('/api/') ||
+      req.url.startsWith('/api/users') ||
+      req.url.startsWith('/api/health') ||
+      req.url.startsWith('/api/context')
+    )
+      return;
     const id = req.headers['x-demo-user'];
     const user = typeof id === 'string' ? repo.getUser(id) : undefined;
     if (!user) throw new HttpError(401, 'unauthorized', 'Choose a demo user to continue.');
@@ -88,7 +94,9 @@ export async function buildApp(opts: AppOptions) {
     if ((err as FastifyError).validation) {
       const fieldErrors: Record<string, string> = {};
       for (const v of (err as FastifyError).validation ?? []) {
-        const field = (v.instancePath || `/${(v.params as { missingProperty?: string }).missingProperty ?? ''}`).slice(1) || 'request';
+        const field =
+          (v.instancePath || `/${(v.params as { missingProperty?: string }).missingProperty ?? ''}`).slice(1) ||
+          'request';
         fieldErrors[field] = v.message ?? 'Invalid value';
       }
       return reply.status(400).send({ code: 'validation_failed', message: 'Some fields need attention.', fieldErrors });
@@ -103,13 +111,34 @@ export async function buildApp(opts: AppOptions) {
 
   app.get('/api/health', async () => ({ ok: true }));
 
+  /** The server's clock, so the UI's "today" matches the API's (also when the clock is frozen). */
+  app.get(
+    '/api/context',
+    {
+      schema: {
+        response: {
+          200: Type.Object({
+            now: Type.String({ format: 'date-time' }),
+            today: Type.String({ format: 'date' }),
+            timeZone: Type.String(),
+          }),
+        },
+      },
+    },
+    async () => ({ now: nowIso(opts.clock), today: today(opts.clock), timeZone: opts.clock.timeZone }),
+  );
+
   app.get('/api/users', { schema: { response: { 200: Type.Array(User) } } }, async () => repo.listUsers());
   app.get('/api/me', { schema: { response: { 200: User, ...errors(401) } } }, async (req) => req.user);
 
-  app.get('/api/dashboard/summary', { schema: { response: { 200: DashboardSummary, ...errors(401) } } }, async (req) => {
-    const { now, today: t } = ctx();
-    return repo.dashboard(req.user, now, t);
-  });
+  app.get(
+    '/api/dashboard/summary',
+    { schema: { response: { 200: DashboardSummary, ...errors(401) } } },
+    async (req) => {
+      const { now, today: t } = ctx();
+      return repo.dashboard(req.user, now, t);
+    },
+  );
 
   app.get(
     '/api/cases',
@@ -137,7 +166,11 @@ export async function buildApp(opts: AppOptions) {
     { schema: { params: CaseParams, querystring: Paging, response: { 200: ActivityPage, ...errors(401, 404) } } },
     async (req) => {
       repo.getCase(req.params.caseId, ctx().today);
-      return repo.listActivity({ caseId: req.params.caseId, page: req.query.page ?? 1, pageSize: req.query.pageSize ?? 25 });
+      return repo.listActivity({
+        caseId: req.params.caseId,
+        page: req.query.page ?? 1,
+        pageSize: req.query.pageSize ?? 25,
+      });
     },
   );
 
@@ -158,7 +191,13 @@ export async function buildApp(opts: AppOptions) {
 
   app.patch(
     '/api/tasks/:taskId',
-    { schema: { params: TaskParams, body: TaskPatch, response: { 200: TaskWithMember, ...errors(400, 401, 403, 404, 409) } } },
+    {
+      schema: {
+        params: TaskParams,
+        body: TaskPatch,
+        response: { 200: TaskWithMember, ...errors(400, 401, 403, 404, 409) },
+      },
+    },
     async (req) => {
       const { now, today: t } = ctx();
       return repo.updateTask(req.params.taskId, req.body, req.user, now, t);

@@ -1,0 +1,41 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+:host([data-tone='neutral']) {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+}
+:host([data-tone='info']) {
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+}
+:host([data-tone='success']) {
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+}
+:host([data-tone='warning']) {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+}
+:host([data-tone='danger']) {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+// Priority reads as text with an icon, not a pill, so it doesn't compete with status.
+:host(.ds-badge--plain) {
+  background: transparent;
+  padding-inline: 0;
+  font-weight: 500;
+}
+:host(.ds-badge--plain[data-tone='neutral']) {
+  color: var(--color-text-secondary);
+}

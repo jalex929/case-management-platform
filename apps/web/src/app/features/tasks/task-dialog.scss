@@ -1,0 +1,80 @@
+.for {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.full {
+  width: 100%;
+}
+
+.summary {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--status-danger-fg);
+  border-radius: var(--radius-sm);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  ul {
+    margin: var(--space-2) 0 0;
+    padding-left: var(--space-6);
+  }
+  a {
+    color: var(--status-danger-fg);
+    font-weight: 600;
+  }
+}
+.summary-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: 650;
+}
+
+fieldset.due {
+  border: 0;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  legend {
+    font-weight: 600;
+    margin-bottom: var(--space-2);
+  }
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  // Selected quick pick: tint and border, plus aria-pressed for assistive tech.
+  .selected {
+    background: var(--status-info-bg);
+    border-color: var(--color-focus);
+    color: var(--status-info-fg);
+  }
+}
+
+.full + .full,
+fieldset.due mat-form-field {
+  margin-bottom: var(--space-3);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  align-items: start;
+  margin-top: var(--space-2);
+}
+
+.field-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+
+@media (max-width: 40rem) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}

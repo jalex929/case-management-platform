@@ -1,0 +1,102 @@
+<a class="back" routerLink="/cases" (click)="backToQueue($event)">
+  <ds-icon name="chevron-left" [size]="16" />Back to cases
+</a>
+
+@if (ctx.state().status === 'error' && !ctx.detail()) {
+  <h1 class="visually-hidden">Case {{ caseId() }}</h1>
+  <ds-error-state
+    [title]="
+      $any(ctx.state()).error.kind === 'not_found'
+        ? 'Case not found'
+        : 'This case couldn’t be loaded'
+    "
+    [message]="$any(ctx.state()).error.message"
+    (retry)="ctx.refresh()"
+  />
+} @else {
+  <header class="card member-header" aria-label="Member summary">
+    <div class="identity">
+      <h1 [class.loading]="!ctx.detail()">
+        {{ ctx.detail() ? memberName() : 'Loading case ' + caseId() }}
+      </h1>
+      @if (ctx.detail(); as c) {
+        <p class="ids">
+          <span>Member {{ c.member.id }}</span>
+          <span>Case {{ c.id }}</span>
+        </p>
+      }
+    </div>
+    @if (ctx.detail(); as c) {
+      <dl class="facts">
+        <div>
+          <dt>Status</dt>
+          <dd><ds-status-badge [status]="c.status" /></dd>
+        </div>
+        <div>
+          <dt>Priority</dt>
+          <dd><ds-priority [priority]="c.priority" /></dd>
+        </div>
+        <div>
+          <dt>Case manager</dt>
+          <dd>{{ c.assignee?.displayName ?? 'Unassigned' }}</dd>
+        </div>
+        <div>
+          <dt>Next follow-up</dt>
+          <dd>
+            @if (c.nextFollowUp) {
+              {{ c.nextFollowUp | date8601 }}
+              <span class="muted">({{ c.nextFollowUp | relativeDue }})</span>
+            } @else {
+              <span class="muted">None scheduled</span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Last updated</dt>
+          <dd>{{ c.lastActivityAt | timestamp }}</dd>
+        </div>
+      </dl>
+      <div class="header-actions">
+        @for (a of c.attention; track a.rule) {
+          <ds-flag>{{ a.label }}</ds-flag>
+        }
+        @if (ctx.canWrite()) {
+          <button mat-flat-button type="button" (click)="newFollowUp()">
+            <ds-icon name="plus" [size]="16" /> New follow-up
+          </button>
+        }
+      </div>
+    } @else {
+      <ds-skeleton [lines]="2" />
+    }
+  </header>
+
+  @if (ctx.writeBlockedReason()) {
+    <p class="read-only" role="note">
+      <ds-icon name="alert" [size]="16" /> View only. {{ ctx.writeBlockedReason() }}
+    </p>
+  }
+
+  <nav
+    mat-tab-nav-bar
+    mat-stretch-tabs="false"
+    mat-align-tabs="start"
+    [tabPanel]="panel"
+    aria-label="Case sections"
+    class="sections"
+  >
+    @for (s of sections; track s.path) {
+      <a
+        mat-tab-link
+        [routerLink]="s.path"
+        routerLinkActive
+        #rla="routerLinkActive"
+        [active]="rla.isActive"
+        >{{ s.label }}</a
+      >
+    }
+  </nav>
+  <mat-tab-nav-panel #panel class="panel">
+    <router-outlet />
+  </mat-tab-nav-panel>
+}

@@ -11,7 +11,11 @@ const DateOnly = (opts: { description?: string } = {}) => Type.String({ format: 
 const Timestamp = () => Type.String({ format: 'date-time' });
 const Nullable = <T extends TSchema>(t: T) => Type.Union([t, Type.Null()]);
 
-export const Role = Type.Union([Type.Literal('case_manager'), Type.Literal('supervisor'), Type.Literal('administrator')]);
+export const Role = Type.Union([
+  Type.Literal('case_manager'),
+  Type.Literal('supervisor'),
+  Type.Literal('administrator'),
+]);
 export const CaseStatus = Type.Union([
   Type.Literal('open'),
   Type.Literal('in_progress'),
@@ -242,13 +246,4 @@ export type ActivityEvent = Static<typeof ActivityEvent>;
 export type ActivityPage = Static<typeof ActivityPage>;
 export type DashboardSummary = Static<typeof DashboardSummary>;
 
-/** Human labels, shared so the UI and API messages agree. */
-export const LABELS = {
-  caseStatus: { open: 'Open', in_progress: 'In progress', on_hold: 'On hold', closed: 'Closed' },
-  taskStatus: { open: 'Open', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' },
-  priority: { low: 'Low', normal: 'Normal', high: 'High' },
-} as const satisfies {
-  caseStatus: Record<CaseStatus, string>;
-  taskStatus: Record<TaskStatus, string>;
-  priority: Record<Priority, string>;
-};
+export { LABELS } from './labels';

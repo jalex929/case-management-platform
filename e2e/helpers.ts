@@ -1,0 +1,39 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/** Seeded, deterministic fixtures (frozen clock 2026-12-02, seed 20261202). */
+export const FIXTURES = {
+  user: 'Dana Alvarez',
+  /** Dana's in-progress case with no open tasks: next follow-up starts as "None scheduled". */
+  emptyCase: { id: 'CASE-00035', member: 'Theo Marrowvale' },
+  /** Dana's case with an overdue and a due-today task. */
+  busyCase: { id: 'CASE-00071', member: 'Tobias Frostmore' },
+} as const;
+
+/** Press Tab until `target` has focus: proves it is reachable by keyboard, in order. */
+export async function tabTo(page: Page, target: Locator, max = 80) {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement || el.contains(document.activeElement))) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error(`Could not reach ${target} with the keyboard in ${max} Tab presses`);
+}
+
+/** Wait until the app has rendered data (no skeletons, no busy tables). */
+export async function settled(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('ds-skeleton')).toHaveCount(0);
+}
+
+/** axe-core scan for WCAG 2.x A/AA rules. Returns violations so the test can print them. */
+export async function axe(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  return results.violations.map((v) => ({
+    id: v.id,
+    impact: v.impact,
+    help: v.help,
+    nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 5),
+  }));
+}

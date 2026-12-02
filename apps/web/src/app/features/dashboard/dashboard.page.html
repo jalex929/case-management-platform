@@ -1,0 +1,133 @@
+<ds-page-header
+  heading="Dashboard"
+  [subtitle]="
+    firstName()
+      ? 'Your workload for ' + (session.today() | date8601) + ', ' + firstName() + '.'
+      : 'Your workload today.'
+  "
+/>
+
+@if (state().status === 'error' && !data()) {
+  <ds-error-state [message]="$any(state()).error.message" (retry)="retry()" />
+} @else {
+  <section aria-labelledby="workload-heading">
+    <h2 id="workload-heading" class="visually-hidden">Workload summary</h2>
+    <div class="metrics">
+      <ds-metric-card
+        label="Active cases"
+        icon="folder"
+        [value]="data()?.metrics?.activeCases ?? null"
+        hint="Assigned to you, not closed"
+        link="/cases"
+        [query]="{ assignee: 'me', status: 'open,in_progress,on_hold' }"
+      />
+      <ds-metric-card
+        label="Need attention"
+        icon="alert"
+        tone="warning"
+        [value]="data()?.metrics?.needsAttention ?? null"
+        hint="Cases with overdue work"
+        link="/cases"
+        [query]="{ assignee: 'me', needsAttention: true }"
+      />
+      <ds-metric-card
+        label="Overdue tasks"
+        icon="clock"
+        tone="danger"
+        [value]="data()?.metrics?.overdueTasks ?? null"
+        hint="Past their due date"
+        link="/tasks"
+        [query]="{ view: 'overdue' }"
+      />
+      <ds-metric-card
+        label="Upcoming follow-ups"
+        icon="list"
+        [value]="data()?.metrics?.upcomingFollowUps ?? null"
+        hint="Due in the next 7 days"
+        link="/tasks"
+        [query]="{ view: 'upcoming' }"
+      />
+    </div>
+  </section>
+
+  <div class="columns">
+    <section class="card panel" aria-labelledby="priority-heading">
+      <h2 id="priority-heading">Priority work</h2>
+      <p class="muted small">
+        Cases flagged by the demo's operational rules. These are reminders, not clinical risk
+        scores.
+      </p>
+      @if (!data()) {
+        <ds-skeleton [lines]="5" />
+      } @else if (data()!.priorityWork.length === 0) {
+        <ds-empty-state
+          icon="check-circle"
+          title="Nothing overdue"
+          detail="None of your cases have overdue tasks right now."
+        />
+      } @else {
+        <ul class="rows">
+          @for (item of data()!.priorityWork; track item.caseId + item.reason.rule) {
+            <li>
+              <a [routerLink]="['/cases', item.caseId, 'overview']">{{ item.memberDisplayName }}</a>
+              <span class="muted mono">{{ item.caseId }}</span>
+              <ds-flag>{{ item.reason.label }}</ds-flag>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="card panel" aria-labelledby="upcoming-heading">
+      <h2 id="upcoming-heading">Upcoming tasks</h2>
+      <p class="muted small">Your open tasks due in the next 7 days.</p>
+      @if (!data()) {
+        <ds-skeleton [lines]="5" />
+      } @else if (data()!.upcomingTasks.length === 0) {
+        <ds-empty-state
+          title="No tasks due this week"
+          detail="New follow-ups you schedule will appear here."
+        />
+      } @else {
+        <ul class="rows">
+          @for (t of data()!.upcomingTasks; track t.id) {
+            <li>
+              <span class="grow">
+                <a [routerLink]="['/cases', t.caseId, 'tasks']">{{ t.title }}</a>
+                <span class="muted block">{{ t.memberDisplayName }}</span>
+              </span>
+              <span class="due">
+                <strong>{{ t.dueDate | relativeDue }}</strong>
+                <span class="muted block">{{ t.dueDate | date8601 }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+
+  <section class="card panel" aria-labelledby="activity-heading">
+    <h2 id="activity-heading">Recent activity on your cases</h2>
+    @if (!data()) {
+      <ds-skeleton [lines]="4" />
+    } @else if (data()!.recentActivity.length === 0) {
+      <ds-empty-state title="No recent activity" />
+    } @else {
+      <ol class="rows activity">
+        @for (e of data()!.recentActivity; track e.id) {
+          <li>
+            <span class="grow">
+              {{ e.summary }}
+              <span class="muted block">
+                <a [routerLink]="['/cases', e.caseId, 'activity']">{{ e.memberDisplayName }}</a>
+                · {{ e.actor.displayName }}
+              </span>
+            </span>
+            <time class="muted" [attr.datetime]="e.occurredAt">{{ e.occurredAt | timestamp }}</time>
+          </li>
+        }
+      </ol>
+    }
+  </section>
+}

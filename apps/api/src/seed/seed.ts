@@ -18,12 +18,65 @@ function mulberry32(seed: number) {
 }
 
 const FIRST = [
-  'Avery', 'Jordan', 'Riley', 'Morgan', 'Casey', 'Quinn', 'Rowan', 'Harper', 'Emerson', 'Sage',
-  'Marisol', 'Theo', 'Imani', 'Dmitri', 'Lena', 'Mateo', 'Priya', 'Owen', 'Noor', 'Calvin',
-  'Beatrix', 'Kenji', 'Delia', 'Hector', 'Ines', 'Tobias', 'Wren', 'Yusuf', 'Odette', 'Silas',
-  'Lucia', 'Bram', 'Nadia', 'Felix', 'Ada', 'Ruben', 'Maeve', 'Idris', 'Clara', 'Elio',
+  'Avery',
+  'Jordan',
+  'Riley',
+  'Morgan',
+  'Casey',
+  'Quinn',
+  'Rowan',
+  'Harper',
+  'Emerson',
+  'Sage',
+  'Marisol',
+  'Theo',
+  'Imani',
+  'Dmitri',
+  'Lena',
+  'Mateo',
+  'Priya',
+  'Owen',
+  'Noor',
+  'Calvin',
+  'Beatrix',
+  'Kenji',
+  'Delia',
+  'Hector',
+  'Ines',
+  'Tobias',
+  'Wren',
+  'Yusuf',
+  'Odette',
+  'Silas',
+  'Lucia',
+  'Bram',
+  'Nadia',
+  'Felix',
+  'Ada',
+  'Ruben',
+  'Maeve',
+  'Idris',
+  'Clara',
+  'Elio',
 ];
-const SURNAME_A = ['Bright', 'Fern', 'Quill', 'Marrow', 'Ash', 'Thistle', 'Cobble', 'Willow', 'Hollow', 'Lark', 'Pebble', 'Moss', 'Amber', 'Brook', 'Copper', 'Frost'];
+const SURNAME_A = [
+  'Bright',
+  'Fern',
+  'Quill',
+  'Marrow',
+  'Ash',
+  'Thistle',
+  'Cobble',
+  'Willow',
+  'Hollow',
+  'Lark',
+  'Pebble',
+  'Moss',
+  'Amber',
+  'Brook',
+  'Copper',
+  'Frost',
+];
 const SURNAME_B = ['water', 'by', 'stone', 'field', 'wick', 'more', 'dale', 'worth', 'ridge', 'hart', 'vale', 'combe'];
 const PREFERRED = ['Avi', 'Jo', 'Ri', 'Mo', 'Cass', 'Q', 'Teddy', 'Lu'];
 const CONTACT = ['phone', 'phone', 'phone', 'email', 'text', 'text', 'mail'] as const;
@@ -86,8 +139,15 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
   const insEvent = db.prepare(
     'INSERT INTO activity_events(id, case_id, type, actor_id, occurred_at, subject_kind, subject_id, summary) VALUES (?,?,?,?,?,?,?,?)',
   );
-  const event = (caseId: string, type: string, actor: string, when: string, kind: string, id: string, summary: string) =>
-    insEvent.run(nextId(db, 'event', 'EVT-', 7), caseId, type, actor, when, kind, id, summary);
+  const event = (
+    caseId: string,
+    type: string,
+    actor: string,
+    when: string,
+    kind: string,
+    id: string,
+    summary: string,
+  ) => insEvent.run(nextId(db, 'event', 'EVT-', 7), caseId, type, actor, when, kind, id, summary);
 
   db.transaction(() => {
     for (const u of USERS) insUser.run(u.id, u.displayName, u.role);
@@ -122,7 +182,10 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
       const taskCount = status === 'closed' ? int(1, 3) : rand() < 0.12 ? 0 : int(1, 5);
       for (let t = 0; t < taskCount; t++) {
         const taskId = nextId(db, 'task', 'TSK-', 6);
-        const createdDate = addDays(opts.today, -int(1, Math.min(60, Math.max(2, daysBetween(openedDate, opts.today)))));
+        const createdDate = addDays(
+          opts.today,
+          -int(1, Math.min(60, Math.max(2, daysBetween(openedDate, opts.today)))),
+        );
         const created = at(createdDate, int(14, 22), int(0, 59));
         const due = addDays(opts.today, int(-20, 25));
         let tStatus: string;
@@ -132,12 +195,27 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
           tStatus = s < 0.5 ? 'open' : s < 0.7 ? 'in_progress' : s < 0.93 ? 'completed' : 'cancelled';
         }
         const owner = assignee ?? pick(caseManagers).id;
-        const completedAt = tStatus === 'completed' ? at(due < opts.today ? due : addDays(opts.today, -1), int(15, 22)) : null;
+        const completedAt =
+          tStatus === 'completed' ? at(due < opts.today ? due : addDays(opts.today, -1), int(15, 22)) : null;
         const completedSafe = completedAt && completedAt < created ? created : completedAt;
         const title = pick(TASK_TITLES);
-        insTask.run(taskId, caseId, owner, opener, title, '', tStatus, rand() < 0.2 ? 'high' : 'normal', due, completedSafe, created, completedSafe ?? created);
+        insTask.run(
+          taskId,
+          caseId,
+          owner,
+          opener,
+          title,
+          '',
+          tStatus,
+          rand() < 0.2 ? 'high' : 'normal',
+          due,
+          completedSafe,
+          created,
+          completedSafe ?? created,
+        );
         event(caseId, 'task_created', opener, created, 'task', taskId, `Task created: ${title}`);
-        if (completedSafe) event(caseId, 'task_completed', owner, completedSafe, 'task', taskId, `Task completed: ${title}`);
+        if (completedSafe)
+          event(caseId, 'task_completed', owner, completedSafe, 'task', taskId, `Task completed: ${title}`);
       }
     }
   })();

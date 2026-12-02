@@ -26,7 +26,11 @@ const send = (method: 'POST' | 'PATCH', url: string, body: unknown, user = ME) =
 
 /** A case assigned to `user` that is not closed. */
 function myOpenCase(user = ME): string {
-  return (db.prepare(`SELECT id FROM cases WHERE assigned_user_id = ? AND status <> 'closed' ORDER BY id LIMIT 1`).get(user) as { id: string }).id;
+  return (
+    db
+      .prepare(`SELECT id FROM cases WHERE assigned_user_id = ? AND status <> 'closed' ORDER BY id LIMIT 1`)
+      .get(user) as { id: string }
+  ).id;
 }
 
 describe('seed', () => {
@@ -51,6 +55,13 @@ describe('demo sign-in', () => {
     expect(res.statusCode).toBe(401);
     expect(res.json()).toMatchObject({ code: 'unauthorized' });
   });
+  it('exposes the server clock without signing in', async () => {
+    expect((await get('/api/context', null)).json()).toEqual({
+      now: '2026-12-02T15:00:00.000Z',
+      today: '2026-12-02',
+      timeZone: 'America/Chicago',
+    });
+  });
   it('lists users without signing in (for the user switcher)', async () => {
     expect((await get('/api/users', null)).statusCode).toBe(200);
   });
@@ -66,7 +77,9 @@ describe('GET /api/cases', () => {
   });
 
   it('filters by status, priority and assignee together', async () => {
-    const res = (await get('/api/cases?status=open,in_progress&priority=high&assignee=me&pageSize=100')).json<CaseQueuePage>();
+    const res = (
+      await get('/api/cases?status=open,in_progress&priority=high&assignee=me&pageSize=100')
+    ).json<CaseQueuePage>();
     expect(res.total).toBeGreaterThan(0);
     for (const c of res.items) {
       expect(['open', 'in_progress']).toContain(c.status);
@@ -78,7 +91,9 @@ describe('GET /api/cases', () => {
   it('filters overdue work and unassigned cases', async () => {
     const overdue = (await get('/api/cases?overdue=true&pageSize=100')).json<CaseQueuePage>();
     expect(overdue.total).toBeGreaterThan(0);
-    expect(overdue.items.every((c) => c.overdueTaskCount > 0 && c.attention.some((a) => a.rule === 'overdue_task'))).toBe(true);
+    expect(
+      overdue.items.every((c) => c.overdueTaskCount > 0 && c.attention.some((a) => a.rule === 'overdue_task')),
+    ).toBe(true);
     const unassigned = (await get('/api/cases?assignee=unassigned&pageSize=100')).json<CaseQueuePage>();
     expect(unassigned.items.every((c) => c.assignee === null)).toBe(true);
   });
@@ -129,7 +144,9 @@ describe('tasks', () => {
     expect(task).toMatchObject({ caseId, title: 'Call member about ride', status: 'open', overdue: false, version: 1 });
     expect(task.assignee.id).toBe(ME);
 
-    const activity = (await get(`/api/cases/${caseId}/activity`)).json<{ items: { type: string; subject: { id: string } }[] }>();
+    const activity = (await get(`/api/cases/${caseId}/activity`)).json<{
+      items: { type: string; subject: { id: string } }[];
+    }>();
     expect(activity.items[0]).toMatchObject({ type: 'task_created', subject: { id: task.id } });
 
     const after = (await get('/api/dashboard/summary')).json<DashboardSummary>();
@@ -138,14 +155,22 @@ describe('tasks', () => {
     const detail = (await get(`/api/cases/${caseId}`)).json<{ openTaskCount: number }>();
     const tasks = (await get(`/api/cases/${caseId}/tasks`)).json<TaskPage>();
     expect(tasks.items.map((t) => t.id)).toContain(task.id);
-    expect(detail.openTaskCount).toBe(tasks.items.filter((t) => t.status === 'open' || t.status === 'in_progress').length);
+    expect(detail.openTaskCount).toBe(
+      tasks.items.filter((t) => t.status === 'open' || t.status === 'in_progress').length,
+    );
   });
 
   it('persists across app restarts on the same database', async () => {
     const caseId = myOpenCase();
-    const task = (await send('POST', '/api/tasks', { caseId, title: 'Persist me', dueDate: '2026-12-10' })).json<TaskWithMember>();
+    const task = (
+      await send('POST', '/api/tasks', { caseId, title: 'Persist me', dueDate: '2026-12-10' })
+    ).json<TaskWithMember>();
     const restarted = await buildApp({ db, clock });
-    const res = await restarted.inject({ method: 'GET', url: `/api/cases/${caseId}/tasks`, headers: { 'x-demo-user': ME } });
+    const res = await restarted.inject({
+      method: 'GET',
+      url: `/api/cases/${caseId}/tasks`,
+      headers: { 'x-demo-user': ME },
+    });
     expect(res.json<TaskPage>().items.map((t) => t.id)).toContain(task.id);
   });
 
@@ -160,17 +185,28 @@ describe('tasks', () => {
 
   it('completes a task: completedAt set, activity recorded, version bumped', async () => {
     const caseId = myOpenCase();
-    const t = (await send('POST', '/api/tasks', { caseId, title: 'Finish me', dueDate: '2026-12-01' })).json<TaskWithMember>();
+    const t = (
+      await send('POST', '/api/tasks', { caseId, title: 'Finish me', dueDate: '2026-12-01' })
+    ).json<TaskWithMember>();
     expect(t.overdue).toBe(true);
-    const done = (await send('PATCH', `/api/tasks/${t.id}`, { version: 1, status: 'completed' })).json<TaskWithMember>();
-    expect(done).toMatchObject({ status: 'completed', completedAt: new Date(NOW).toISOString(), version: 2, overdue: false });
+    const done = (
+      await send('PATCH', `/api/tasks/${t.id}`, { version: 1, status: 'completed' })
+    ).json<TaskWithMember>();
+    expect(done).toMatchObject({
+      status: 'completed',
+      completedAt: new Date(NOW).toISOString(),
+      version: 2,
+      overdue: false,
+    });
     const activity = (await get(`/api/cases/${caseId}/activity`)).json<{ items: { type: string }[] }>();
     expect(activity.items[0]?.type).toBe('task_completed');
   });
 
   it('returns 409 with the current record when the version is stale', async () => {
     const caseId = myOpenCase();
-    const t = (await send('POST', '/api/tasks', { caseId, title: 'Race', dueDate: '2026-12-05' })).json<TaskWithMember>();
+    const t = (
+      await send('POST', '/api/tasks', { caseId, title: 'Race', dueDate: '2026-12-05' })
+    ).json<TaskWithMember>();
     await send('PATCH', `/api/tasks/${t.id}`, { version: 1, dueDate: '2026-12-06' });
     const stale = await send('PATCH', `/api/tasks/${t.id}`, { version: 1, dueDate: '2026-12-07' });
     expect(stale.statusCode).toBe(409);
@@ -179,11 +215,21 @@ describe('tasks', () => {
 
   it('enforces permissions on the server, not only in the UI', async () => {
     const caseId = myOpenCase();
-    const other = await send('POST', '/api/tasks', { caseId, title: 'Not mine', dueDate: '2026-12-05' }, 'USR-cm-okafor');
+    const other = await send(
+      'POST',
+      '/api/tasks',
+      { caseId, title: 'Not mine', dueDate: '2026-12-05' },
+      'USR-cm-okafor',
+    );
     expect(other.statusCode).toBe(403);
     const admin = await send('POST', '/api/tasks', { caseId, title: 'Admin', dueDate: '2026-12-05' }, 'USR-adm-novak');
     expect(admin.statusCode).toBe(403);
-    const supervisor = await send('POST', '/api/tasks', { caseId, title: 'Supervisor', dueDate: '2026-12-05' }, 'USR-sup-reyes');
+    const supervisor = await send(
+      'POST',
+      '/api/tasks',
+      { caseId, title: 'Supervisor', dueDate: '2026-12-05' },
+      'USR-sup-reyes',
+    );
     expect(supervisor.statusCode).toBe(201);
   });
 
@@ -195,7 +241,9 @@ describe('tasks', () => {
 describe('dashboard', () => {
   it('derives every metric from the records', async () => {
     const d = (await get('/api/dashboard/summary')).json<DashboardSummary>();
-    const mine = (await get('/api/cases?assignee=me&status=open,in_progress,on_hold&pageSize=100')).json<CaseQueuePage>();
+    const mine = (
+      await get('/api/cases?assignee=me&status=open,in_progress,on_hold&pageSize=100')
+    ).json<CaseQueuePage>();
     expect(d.metrics.activeCases).toBe(mine.total);
     expect(d.metrics.needsAttention).toBe(mine.items.filter((c) => c.attention.length).length);
     const overdue = (await get('/api/tasks?assignee=me&overdue=true&pageSize=100')).json<TaskPage>();
@@ -211,7 +259,10 @@ describe('consistency between SQL and the shared rules', () => {
       status: 'open';
       dueDate: string | null;
     }[];
-    const expected = all.filter((t) => isOverdue(t, TODAY)).map((t) => t.id).sort();
+    const expected = all
+      .filter((t) => isOverdue(t, TODAY))
+      .map((t) => t.id)
+      .sort();
     const viaApi: string[] = [];
     for (let page = 1; ; page++) {
       const res = (await get(`/api/tasks?overdue=true&pageSize=100&page=${page}`)).json<TaskPage>();

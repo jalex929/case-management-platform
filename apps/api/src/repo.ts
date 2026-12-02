@@ -88,7 +88,9 @@ export const displayName = (r: { first_name: string; last_name: string; preferre
   `${r.preferred_name ?? r.first_name} ${r.last_name}`;
 
 const assigneeOf = (r: CaseSqlRow): User | null =>
-  r.assigned_user_id ? { id: r.assigned_user_id, displayName: r.assignee_name ?? '', role: r.assignee_role ?? 'case_manager' } : null;
+  r.assigned_user_id
+    ? { id: r.assigned_user_id, displayName: r.assignee_name ?? '', role: r.assignee_role ?? 'case_manager' }
+    : null;
 
 function toQueueRow(r: CaseSqlRow): CaseQueueRow {
   return {
@@ -134,7 +136,10 @@ function toCaseDetail(r: CaseSqlRow): CaseDetail {
 
 function csv<T extends string>(value: string | undefined, allowed: readonly T[], field: string): T[] {
   if (!value) return [];
-  const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
+  const parts = value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const bad = parts.filter((p) => !allowed.includes(p as T));
   if (bad.length) throw invalid(`Unknown ${field}: ${bad.join(', ')}`, { [field]: `Allowed: ${allowed.join(', ')}` });
   return parts as T[];
@@ -150,7 +155,9 @@ export function createRepo(db: Db) {
   }
 
   function listUsers(): User[] {
-    return db.prepare('SELECT id, display_name AS displayName, role FROM users ORDER BY role, display_name').all() as User[];
+    return db
+      .prepare('SELECT id, display_name AS displayName, role FROM users ORDER BY role, display_name')
+      .all() as User[];
   }
 
   function caseRow(id: string, today: DateOnly): CaseSqlRow | undefined {
@@ -190,7 +197,9 @@ export function createRepo(db: Db) {
     const pageSize = q.pageSize ?? 25;
     const total = (db.prepare(`SELECT count(*) AS n FROM (${CASE_BASE}) ${whereSql}`).get(params) as { n: number }).n;
     const rows = db
-      .prepare(`SELECT * FROM (${CASE_BASE}) ${whereSql} ORDER BY ${SORT_SQL[q.sort ?? 'nextFollowUp']}, id LIMIT @limit OFFSET @offset`)
+      .prepare(
+        `SELECT * FROM (${CASE_BASE}) ${whereSql} ORDER BY ${SORT_SQL[q.sort ?? 'nextFollowUp']}, id LIMIT @limit OFFSET @offset`,
+      )
       .all({ ...params, limit: pageSize, offset: (page - 1) * pageSize }) as CaseSqlRow[];
     return { items: rows.map(toQueueRow), total, page, pageSize };
   }
@@ -264,7 +273,9 @@ export function createRepo(db: Db) {
     const pageSize = q.pageSize ?? 25;
     const total = (db.prepare(`SELECT count(*) AS n FROM (${TASK_BASE} ${whereSql})`).get(params) as { n: number }).n;
     const rows = db
-      .prepare(`${TASK_BASE} ${whereSql} ORDER BY t.due_date IS NULL, t.due_date ${dir}, t.id LIMIT @limit OFFSET @offset`)
+      .prepare(
+        `${TASK_BASE} ${whereSql} ORDER BY t.due_date IS NULL, t.due_date ${dir}, t.id LIMIT @limit OFFSET @offset`,
+      )
       .all({ ...params, limit: pageSize, offset: (page - 1) * pageSize }) as TaskSqlRow[];
     return { items: rows.map((r) => toTask(r, today)), total, page, pageSize };
   }
@@ -284,15 +295,23 @@ export function createRepo(db: Db) {
 
   function assertAssignable(userId: string): User {
     const u = getUser(userId);
-    if (!u || u.role === 'administrator') throw invalid('Choose a case manager or supervisor.', { assignedUserId: 'Not assignable' });
+    if (!u || u.role === 'administrator')
+      throw invalid('Choose a case manager or supervisor.', { assignedUserId: 'Not assignable' });
     return u;
   }
 
   const insEvent = db.prepare(
     'INSERT INTO activity_events(id, case_id, type, actor_id, occurred_at, subject_kind, subject_id, summary) VALUES (?,?,?,?,?,?,?,?)',
   );
-  const recordEvent = (caseId: string, type: string, actor: User, when: string, kind: string, id: string, summary: string) =>
-    insEvent.run(nextId(db, 'event', 'EVT-', 7), caseId, type, actor.id, when, kind, id, summary);
+  const recordEvent = (
+    caseId: string,
+    type: string,
+    actor: User,
+    when: string,
+    kind: string,
+    id: string,
+    summary: string,
+  ) => insEvent.run(nextId(db, 'event', 'EVT-', 7), caseId, type, actor.id, when, kind, id, summary);
 
   function createTask(input: TaskCreate, me: User, now: string, today: DateOnly): TaskWithMember {
     return db.transaction(() => {
@@ -305,7 +324,18 @@ export function createRepo(db: Db) {
       db.prepare(
         `INSERT INTO tasks(id, case_id, assigned_user_id, created_by, title, description, status, priority, due_date, completed_at, created_at, updated_at, version)
          VALUES (?,?,?,?,?,?, 'open', ?, ?, NULL, ?, ?, 1)`,
-      ).run(id, input.caseId, assignee.id, me.id, title, input.description?.trim() ?? '', input.priority ?? 'normal', input.dueDate, now, now);
+      ).run(
+        id,
+        input.caseId,
+        assignee.id,
+        me.id,
+        title,
+        input.description?.trim() ?? '',
+        input.priority ?? 'normal',
+        input.dueDate,
+        now,
+        now,
+      );
       recordEvent(input.caseId, 'task_created', me, now, 'task', id, `Task created: ${title} (due ${input.dueDate})`);
       return getTask(id, today);
     })();
@@ -347,10 +377,13 @@ export function createRepo(db: Db) {
         next.status = s.status;
         next.completedAt = s.completedAt;
         type =
-          s.status === 'completed' ? 'task_completed'
-          : s.status === 'cancelled' ? 'task_cancelled'
-          : before.status === 'completed' || before.status === 'cancelled' ? 'task_reopened'
-          : 'task_updated';
+          s.status === 'completed'
+            ? 'task_completed'
+            : s.status === 'cancelled'
+              ? 'task_cancelled'
+              : before.status === 'completed' || before.status === 'cancelled'
+                ? 'task_reopened'
+                : 'task_updated';
         if (type === 'task_updated') changes.push(`status to ${LABELS.taskStatus[s.status]}`);
       }
       if (!changes.length && type === 'task_updated') return before; // nothing changed: no new version, no event
@@ -358,13 +391,27 @@ export function createRepo(db: Db) {
       db.prepare(
         `UPDATE tasks SET title=?, description=?, priority=?, due_date=?, assigned_user_id=?, status=?, completed_at=?, updated_at=?, version=version+1
          WHERE id=? AND version=?`,
-      ).run(next.title, next.description, next.priority, next.dueDate, next.assignee.id, next.status, next.completedAt, now, id, before.version);
+      ).run(
+        next.title,
+        next.description,
+        next.priority,
+        next.dueDate,
+        next.assignee.id,
+        next.status,
+        next.completedAt,
+        now,
+        id,
+        before.version,
+      );
 
       const verb =
-        type === 'task_completed' ? 'Task completed'
-        : type === 'task_cancelled' ? 'Task cancelled'
-        : type === 'task_reopened' ? 'Task reopened'
-        : 'Task updated';
+        type === 'task_completed'
+          ? 'Task completed'
+          : type === 'task_cancelled'
+            ? 'Task cancelled'
+            : type === 'task_reopened'
+              ? 'Task reopened'
+              : 'Task updated';
       const detail = changes.length ? `: ${next.title} (${changes.join(', ')})` : `: ${next.title}`;
       recordEvent(before.caseId, type, me, now, 'task', id, verb + detail);
       return getTask(id, today);
@@ -420,14 +467,20 @@ export function createRepo(db: Db) {
 
   // ---------- dashboard ----------
   function dashboard(me: User, now: string, today: DateOnly) {
-    const mine = listCases({ assignee: me.id, pageSize: 100_000 }, me, today).items.filter((c) => c.status !== 'closed');
+    const mine = listCases({ assignee: me.id, pageSize: 100_000 }, me, today).items.filter(
+      (c) => c.status !== 'closed',
+    );
     const overdue = listTasks({ assignee: me.id, overdue: true, pageSize: 1 }, me, today).total;
     const upcoming = listTasks({ assignee: me.id, upcoming: true, pageSize: 8 }, me, today);
     const priorityWork = mine
       .filter((c) => c.attention.length)
-      .sort((a, b) => b.overdueTaskCount - a.overdueTaskCount || (a.nextFollowUp ?? '').localeCompare(b.nextFollowUp ?? ''))
+      .sort(
+        (a, b) => b.overdueTaskCount - a.overdueTaskCount || (a.nextFollowUp ?? '').localeCompare(b.nextFollowUp ?? ''),
+      )
       .slice(0, 8)
-      .flatMap((c) => c.attention.map((reason) => ({ caseId: c.caseId, memberDisplayName: c.member.displayName, reason })));
+      .flatMap((c) =>
+        c.attention.map((reason) => ({ caseId: c.caseId, memberDisplayName: c.member.displayName, reason })),
+      );
     return {
       asOf: now,
       today,
@@ -443,7 +496,18 @@ export function createRepo(db: Db) {
     };
   }
 
-  return { getUser, listUsers, getCase, listCases, getTask, listTasks, createTask, updateTask, listActivity, dashboard };
+  return {
+    getUser,
+    listUsers,
+    getCase,
+    listCases,
+    getTask,
+    listTasks,
+    createTask,
+    updateTask,
+    listActivity,
+    dashboard,
+  };
 }
 
 export type Repo = ReturnType<typeof createRepo>;

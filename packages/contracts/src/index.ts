@@ -1,2 +1,2 @@
-export * from './schemas.ts';
-export * from './rules.ts';
+export * from './schemas';
+export * from './rules';

@@ -1,0 +1,104 @@
+<h2 mat-dialog-title id="task-dialog-title">New follow-up</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    <p class="for">
+      For <strong>{{ data.memberName }}</strong> · {{ data.caseId }}
+    </p>
+
+    @if (summary().length || serverError()) {
+      <div #errorSummary class="summary" role="alert" tabindex="-1" aria-labelledby="summary-title">
+        <p id="summary-title" class="summary-title">
+          <ds-icon name="alert" [size]="18" />
+          {{
+            serverError() && !summary().length
+              ? serverError()!.message
+              : 'Fix the following to save this task:'
+          }}
+        </p>
+        @if (summary().length) {
+          <ul>
+            @for (e of summary(); track e.field) {
+              <li>
+                <a href="#" (click)="focusField(e.field, $event)">{{ e.label }}: {{ e.message }}</a>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
+    <mat-form-field class="full">
+      <mat-label>Task</mat-label>
+      <input matInput formControlName="title" maxlength="120" required autocomplete="off" />
+      <mat-hint>What needs to happen, e.g. “Call to confirm Thursday's ride”.</mat-hint>
+      @if (errorFor('title'); as err) {
+        <mat-error>{{ err }}</mat-error>
+      }
+    </mat-form-field>
+
+    <fieldset class="due">
+      <legend>Due date</legend>
+      <div class="quick" role="group" aria-label="Quick due dates">
+        @for (q of quickDates(); track q.value) {
+          <button
+            mat-stroked-button
+            type="button"
+            [attr.aria-pressed]="form.controls.dueDate.value === q.value"
+            [class.selected]="form.controls.dueDate.value === q.value"
+            (click)="pickDate(q.value)"
+          >
+            {{ q.label }}
+          </button>
+        }
+      </div>
+      <mat-form-field class="full">
+        <mat-label>Due date</mat-label>
+        <input matInput type="date" formControlName="dueDate" required [min]="session.today()" />
+        <mat-hint>{{ dueHint() }}</mat-hint>
+        @if (errorFor('dueDate'); as err) {
+          <mat-error>{{ err }}</mat-error>
+        }
+      </mat-form-field>
+    </fieldset>
+
+    <div class="pair">
+      <mat-form-field>
+        <mat-label>Assigned to</mat-label>
+        <mat-select formControlName="assignedUserId" required>
+          @for (u of assignees(); track u.id) {
+            <mat-option [value]="u.id"
+              >{{ u.displayName }}{{ u.id === session.userId() ? ' (you)' : '' }}</mat-option
+            >
+          }
+        </mat-select>
+        @if (errorFor('assignedUserId'); as err) {
+          <mat-error>{{ err }}</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="priority">
+        <span id="priority-label" class="field-label">Priority</span>
+        <mat-radio-group formControlName="priority" aria-labelledby="priority-label">
+          <mat-radio-button value="low">Low</mat-radio-button>
+          <mat-radio-button value="normal">Normal</mat-radio-button>
+          <mat-radio-button value="high">High</mat-radio-button>
+        </mat-radio-group>
+      </div>
+    </div>
+
+    <mat-form-field class="full">
+      <mat-label>Details (optional)</mat-label>
+      <textarea matInput formControlName="description" rows="3" maxlength="2000"></textarea>
+      @if (errorFor('description'); as err) {
+        <mat-error>{{ err }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="submitting()">
+      {{ submitting() ? 'Saving…' : 'Save follow-up' }}
+    </button>
+  </mat-dialog-actions>
+</form>
