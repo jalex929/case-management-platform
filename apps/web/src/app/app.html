@@ -15,25 +15,42 @@
   </span>
 
   <div class="user-switch">
-    <span id="demo-user-label" class="switch-label"
-      >Demo user <span class="switch-note">(simulated sign-in)</span></span
+    <span id="view-as-label" class="switch-label"
+      >View as <span class="switch-note">(simulated sign-in)</span></span
     >
     <mat-select
       class="switch-select"
-      [value]="session.userId()"
-      (valueChange)="switchUser($event)"
-      aria-labelledby="demo-user-label"
+      [value]="session.user()?.role"
+      (valueChange)="viewAs($event)"
+      aria-labelledby="view-as-label"
       panelWidth=""
+      panelClass="role-panel"
     >
-      @for (group of userGroups(); track group.role) {
-        <mat-optgroup [label]="group.label">
-          @for (u of group.users; track u.id) {
-            <mat-option [value]="u.id">{{ u.displayName }}</mat-option>
-          }
-        </mat-optgroup>
+      <mat-select-trigger>{{
+        session.user() ? roleLabel[session.user()!.role] : ''
+      }}</mat-select-trigger>
+      @for (r of roles; track r.role) {
+        <mat-option [value]="r.role">
+          <span class="role-option">
+            <span class="role-name">{{ r.label }}</span>
+            <span class="role-hint">{{ r.hint }}</span>
+          </span>
+        </mat-option>
       }
     </mat-select>
   </div>
+
+  @if (session.user(); as user) {
+    <p class="profile">
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      <span class="profile-text">
+        <span class="visually-hidden">Signed in as </span>
+        <span class="profile-name">{{ user.displayName }}</span>
+        <span class="visually-hidden">, </span>
+        <span class="profile-role">{{ roleLabel[user.role] }}</span>
+      </span>
+    </p>
+  }
 </header>
 
 <div class="frame">
@@ -48,14 +65,6 @@
         </li>
       }
     </ul>
-    @if (session.user(); as user) {
-      <p class="signed-in">
-        <ds-icon name="user" [size]="16" />
-        <span
-          >{{ user.displayName }}<br /><span class="muted">{{ roleLabel[user.role] }}</span></span
-        >
-      </p>
-    }
   </nav>
 
   <main id="main" tabindex="-1">

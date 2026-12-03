@@ -36,11 +36,7 @@ test.describe('@screens', () => {
   });
 
   test('09-view-only-other-case-manager', async ({ page }) => {
-    await page.goto('/dashboard');
-    await settled(page);
-    await page.getByRole('combobox', { name: /Demo user/ }).click();
-    await page.getByRole('option', { name: 'Chris Okafor' }).click();
-    await page.goto(`/cases/${busyCase.id}/tasks`);
+    await page.goto(`/cases/${FIXTURES.otherCase.id}/tasks`);
     await settled(page);
     await page.screenshot({ path: `${DIR}/09-view-only.png`, fullPage: true });
   });

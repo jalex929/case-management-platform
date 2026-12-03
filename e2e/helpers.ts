@@ -8,6 +8,8 @@ export const FIXTURES = {
   emptyCase: { id: 'CASE-00008', member: 'Beatrix Brookby' },
   /** Dana's case with an overdue and a due-today task, plus an open "Mail appointment reminder letter". */
   busyCase: { id: 'CASE-00145', member: 'Yusuf Mossdale' },
+  /** Chris Okafor's case: Dana can view it but not change it. */
+  otherCase: { id: 'CASE-00009', member: 'Mo Amberwick', owner: 'Chris Okafor' },
 } as const;
 
 /** Press Tab until `target` has focus: proves it is reachable by keyboard, in order. */

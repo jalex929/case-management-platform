@@ -16,7 +16,7 @@ A case manager has three questions all day: _what needs me now_, _what's going o
 - **Case queue:** search by name or ID, filter by assignee, status, priority and overdue work, sort, and page. Everything runs on the server, and the filters live in the URL.
 - **Member workspace:** summary, open tasks and recent activity, with Overview, Tasks and Activity tabs.
 - **Follow-up in a few keystrokes:** quick due dates, the assignee filled in, and an error summary that links to each field that needs fixing.
-- **Roles:** switch the demo user between case managers, a supervisor and an administrator. The API enforces what each can change, and a view-only screen explains why.
+- **Roles:** a "View as" menu switches between case manager, supervisor and administrator, each with a note on what that role can do. The signed-in person's name and role show beside it. The API enforces what each role can change, and a view-only screen explains why.
 
 | Case queue                                        | Follow-up dialog                                              | View-only, explained                            |
 | ------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------- |
@@ -67,10 +67,10 @@ Automated scans catch only part of the picture, so this is **not** a conformance
 
 ## Tests
 
-Run on 2026-12-02:
+Run on 2026-12-03:
 
 - 57 unit and API tests passing (contracts 12, API 27, web 18)
-- 20 Playwright end-to-end tests passing, including the keyboard-only journey and the accessibility scans
+- 22 Playwright end-to-end tests passing, including the keyboard-only journey and the accessibility scans
 - lint and type check clean
 
 ```sh
@@ -118,8 +118,8 @@ The project's agent rules ([CLAUDE.md](CLAUDE.md)) also forbid:
 
 Next:
 
-1. A "Viewing as" role switch in the header, with a note on what each role can do.
-2. A member view as a fourth role: their plan and next step in plain language ([concept](docs/design/flows.html)).
+1. A member view as a fourth role: their plan and next step in plain language ([concept](docs/design/flows.html)).
+2. Dashboards for the supervisor (the team's caseload) and administrator, who today see an empty personal workload.
 3. Notes and the full activity history.
 
 Later: assessments, care plans, a tasks page, and the manual accessibility review. The full backlog is in [docs/plan.md](docs/plan.md).

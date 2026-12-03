@@ -88,23 +88,40 @@ test.describe('tasks', () => {
     await expect(page.locator('app-timeline-item').first()).toContainText('Dana Alvarez');
   });
 
-  test('another case manager can view but not change the case (API enforces it too)', async ({ page }) => {
-    await page.goto('/dashboard');
-    await settled(page);
-    await page.getByRole('combobox', { name: /Demo user/ }).click();
-    await page.getByRole('option', { name: 'Chris Okafor' }).click();
-    await page.goto(`/cases/${FIXTURES.busyCase.id}/tasks`);
+  test("a case manager can view another manager's case but not change it (API enforces it too)", async ({ page }) => {
+    await page.goto(`/cases/${FIXTURES.otherCase.id}/tasks`);
     await settled(page);
     await expect(page.getByRole('note')).toContainText('View only');
     await expect(page.getByRole('button', { name: 'New follow-up' })).toHaveCount(0);
     const res = await page.request.post('/api/tasks', {
-      headers: { 'x-demo-user': 'USR-cm-okafor' },
-      data: { caseId: FIXTURES.busyCase.id, title: 'Sneaky', dueDate: '2026-12-05' },
+      headers: { 'x-demo-user': 'USR-cm-alvarez' },
+      data: { caseId: FIXTURES.otherCase.id, title: 'Sneaky', dueDate: '2026-12-05' },
     });
     expect(res.status()).toBe(403);
-    // Restore the default user for other tests in this browser context.
-    await page.getByRole('combobox', { name: /Demo user/ }).click();
-    await page.getByRole('option', { name: FIXTURES.user }).click();
+  });
+
+  test('"View as" switches role, and the profile shows who is signed in', async ({ page }) => {
+    await page.goto('/dashboard');
+    await settled(page);
+    const profile = page.locator('.profile');
+    await expect(profile).toContainText(FIXTURES.user);
+    await expect(profile).toContainText('Case manager');
+
+    await page.getByRole('combobox', { name: /View as/ }).click();
+    await expect(page.getByRole('option')).toHaveText([/Case manager/, /Supervisor/, /Administrator/]);
+    await page.getByRole('option', { name: /Supervisor/ }).click();
+    await expect(profile).toContainText('Pat Reyes');
+    await expect(profile).toContainText('Supervisor');
+
+    // A supervisor can change any case, including one assigned to someone else.
+    await page.goto(`/cases/${FIXTURES.otherCase.id}/tasks`);
+    await settled(page);
+    await expect(page.getByRole('button', { name: 'New follow-up' }).first()).toBeVisible();
+
+    // Restore the default role for other tests in this browser context.
+    await page.getByRole('combobox', { name: /View as/ }).click();
+    await page.getByRole('option', { name: /Case manager/ }).click();
+    await expect(profile).toContainText(FIXTURES.user);
   });
 
   test('unknown case shows a recoverable not-found state', async ({ page }) => {

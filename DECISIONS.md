@@ -40,3 +40,11 @@ Each entry records the date, the decision and who made it:
 - **Jay's:** After the launch, in order: a "Viewing as" role switch in the header (once Jay knows his credits), a member view as a fourth role, then notes and activity. The member portal stays a concept until then. Not yet ordered: an AI activity summary (would need a hard spending cap) and milestones 3 to 5.
 - **build default:** The API serves the built web app when `STATIC_DIR` is set (`@fastify/static`, added for one service on one origin). The Dockerfile runs it; `.do/app.yaml` describes the App Platform service. Docker isn't installed on Jay's machine, so the image is first tested by DigitalOcean's build.
 - **build default:** The reset deletes and reseeds inside one transaction, so a request sees the old data or the new, never half. Ids restart with the fresh seed.
+
+## 2026-12-03: Demo polish before launch
+
+- **Jay's:** Fewer overdue tasks in the seed. Past-due tasks are mostly completed, so a case manager sees about 1 to 7 overdue, not 16.
+- **Jay's:** The header menu picks a user type ("View as": case manager, supervisor, administrator), not a person. The signed-in person's initials, name and role show beside it, the way a real app shows a profile. Each role signs in as one demo person: Dana Alvarez, Pat Reyes, Jess Novak. This brings the post-launch "Viewing as" item forward.
+- **build default:** Each role in the menu carries one line on what it can do. The view-only case is shown by Dana opening another case manager's case. A stored user who isn't one of the three falls back to Dana.
+- **build default:** Reset filters sits beside the result count and shows only when there's something to reset. Pages never scroll sideways at 390px; an E2E test checks it.
+- **build default:** Component style budget warning raised from 4 kB to 6 kB; the app shell holds the header, nav and profile styles. The error limit stays at 8 kB.

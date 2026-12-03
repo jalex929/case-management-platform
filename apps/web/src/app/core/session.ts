@@ -7,6 +7,14 @@ import { ApiClient } from './api';
 const STORAGE_KEY = 'cmp.demoUserId';
 export const DEFAULT_DEMO_USER = 'USR-cm-alvarez';
 
+/** The header's "View as" menu picks a role; each role signs in as one demo person. */
+export const DEMO_PERSONAS = {
+  case_manager: 'USR-cm-alvarez',
+  supervisor: 'USR-sup-reyes',
+  administrator: 'USR-adm-novak',
+} as const satisfies Record<User['role'], string>;
+const PERSONA_IDS: readonly string[] = Object.values(DEMO_PERSONAS);
+
 /**
  * Simulated sign-in (labelled as such in the UI). The chosen user is sent as X-Demo-User and the
  * API checks permissions for every write. Also holds the server's "today", so date labels match
@@ -42,7 +50,9 @@ export class DemoSession {
       this.today.set(ctx.today);
       this.timeZone.set(ctx.timeZone);
       this.demoReset.set(ctx.demo ?? null);
-      if (!users.some((u) => u.id === this.userId())) this.switchUser(DEFAULT_DEMO_USER);
+      // Older visits may have stored any user; the menu now offers one person per role.
+      if (!PERSONA_IDS.includes(this.userId()) || !users.some((u) => u.id === this.userId()))
+        this.switchUser(DEFAULT_DEMO_USER);
     } catch {
       // The shell shows a connection error; individual pages offer Retry.
     }
@@ -56,6 +66,10 @@ export class DemoSession {
       /* storage unavailable: the choice lasts for this tab only */
     }
     this.dataChanged();
+  }
+
+  viewAs(role: User['role']): void {
+    this.switchUser(DEMO_PERSONAS[role]);
   }
 
   dataChanged(): void {

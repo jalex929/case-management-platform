@@ -11,6 +11,15 @@ const ROLE_LABEL = {
   administrator: 'Administrator',
 } as const;
 
+type Role = keyof typeof ROLE_LABEL;
+
+/** What each role can do, shown under its name in the "View as" menu. */
+const ROLE_HINT: Record<Role, string> = {
+  case_manager: 'Works their own caseload',
+  supervisor: 'Can change any case',
+  administrator: 'Manages the team; cases are view-only',
+};
+
 /** Application shell: skip link, banner, primary navigation, main landmark. */
 @Component({
   selector: 'app-root',
@@ -32,19 +41,23 @@ export class App {
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ];
 
-  protected readonly userGroups = computed(() => {
-    const users = this.session.users();
-    return (['case_manager', 'supervisor', 'administrator'] as const)
-      .map((role) => ({
-        role,
-        label: ROLE_LABEL[role],
-        users: users.filter((u) => u.role === role),
-      }))
-      .filter((g) => g.users.length);
-  });
+  protected readonly roles = (Object.keys(ROLE_LABEL) as Role[]).map((role) => ({
+    role,
+    label: ROLE_LABEL[role],
+    hint: ROLE_HINT[role],
+  }));
 
-  protected switchUser(id: string) {
-    this.session.switchUser(id);
+  protected readonly initials = computed(() =>
+    (this.session.user()?.displayName ?? '')
+      .split(/\s+/)
+      .map((part) => part[0] ?? '')
+      .join('')
+      .slice(0, 2)
+      .toUpperCase(),
+  );
+
+  protected viewAs(role: Role) {
+    this.session.viewAs(role);
     void this.router.navigateByUrl('/dashboard');
   }
 

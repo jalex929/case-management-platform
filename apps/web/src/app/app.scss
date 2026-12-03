@@ -135,12 +135,34 @@
   }
 }
 
-.signed-in {
+.profile {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3);
   font-size: var(--text-sm);
+  line-height: 1.25;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--color-brand-contrast);
+  color: var(--color-brand);
+  font-weight: 750;
+}
+.profile-text {
+  display: flex;
+  flex-direction: column;
+}
+.profile-name {
+  font-weight: 650;
+}
+.profile-role {
+  opacity: 0.85;
 }
 
 main {
@@ -169,9 +191,6 @@ main {
       overflow-x: auto;
     }
   }
-  .signed-in {
-    display: none;
-  }
   .demo-tag {
     display: none;
   }
@@ -195,5 +214,8 @@ main {
   }
   .switch-note {
     display: none; // Settings explains the simulated sign-in
+  }
+  .profile {
+    width: 100%;
   }
 }

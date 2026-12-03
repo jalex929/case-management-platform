@@ -18,9 +18,9 @@ import { DatePipe } from '../../shared/dates';
         record, does not give clinical advice, and is not a production or HIPAA-compliant system.
       </p>
       <p>
-        <strong>Sign-in is simulated.</strong> Use the “Demo user” menu to switch between case
-        managers, a supervisor and an administrator. The API still checks permissions on every
-        change, the way a real backend must.
+        <strong>Sign-in is simulated.</strong> Use the “View as” menu to see the app as a case
+        manager, a supervisor or an administrator; your name and role show beside it. The API still
+        checks permissions on every change, the way a real backend must.
       </p>
       @if (session.demoReset(); as reset) {
         <p>
