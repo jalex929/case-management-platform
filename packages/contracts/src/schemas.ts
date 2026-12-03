@@ -67,6 +67,28 @@ export const ApiError = Type.Object({
 
 export const User = Type.Object({ id: Type.String(), displayName: Type.String(), role: Role });
 
+/** A person in the organization: who they are, their job title and the team they belong to. */
+export const StaffMember = Type.Object({
+  ...User.properties,
+  title: Type.String(),
+  teamId: Nullable(Type.String({ description: 'Null for the department director' })),
+});
+
+export const Team = Type.Object({
+  id: Type.String(),
+  name: Type.String(),
+  focus: Type.String({ description: 'Which members this team works with' }),
+  supervisorId: Type.String(),
+  caseloadTarget: Type.Integer({ description: 'Active cases a case manager on this team usually carries' }),
+});
+
+/** How the department is set up: a director, and teams each led by a supervisor. */
+export const Organization = Type.Object({
+  name: Type.String(),
+  directorId: Type.String(),
+  teams: Type.Array(Team),
+});
+
 export const Member = Type.Object({
   id: Type.String(),
   firstName: Type.String(),
@@ -110,6 +132,7 @@ export const CASE_SORTS = [
 
 export const CaseQueueQuery = Type.Object({
   q: Type.Optional(Type.String({ maxLength: 100 })),
+  team: Type.Optional(Type.String({ description: "Team id, or 'mine' for the signed-in user's team" })),
   status: Type.Optional(Type.String({ description: 'Comma-separated CaseStatus values' })),
   priority: Type.Optional(Type.String({ description: 'Comma-separated Priority values' })),
   assignee: Type.Optional(Type.String({ description: "User id, 'me' or 'unassigned'" })),
@@ -124,6 +147,7 @@ export const CaseDetail = Type.Object({
   id: Type.String(),
   member: Member,
   assignee: Nullable(User),
+  team: Type.Object({ id: Type.String(), name: Type.String() }),
   status: CaseStatus,
   priority: Priority,
   summary: Type.String(),
@@ -182,6 +206,7 @@ export const TaskPatch = Type.Object(
 
 export const TaskQuery = Type.Object({
   caseId: Type.Optional(Type.String()),
+  team: Type.Optional(Type.String({ description: "Team id, or 'mine'" })),
   assignee: Type.Optional(Type.String({ description: "User id or 'me'" })),
   status: Type.Optional(Type.String({ description: 'Comma-separated TaskStatus values' })),
   overdue: Type.Optional(Type.Boolean()),
@@ -206,20 +231,52 @@ export const ActivityEvent = Type.Object({
 
 export const ActivityPage = pageOf(ActivityEvent);
 
+/** Whose work the dashboard counts: a case manager's own, a supervisor's team, or the whole department. */
+export const DashboardScope = Type.Union([Type.Literal('mine'), Type.Literal('team'), Type.Literal('organization')]);
+
+export const WorkloadRow = Type.Object({
+  user: User,
+  teamId: Type.String(),
+  activeCases: Type.Integer(),
+  needsAttention: Type.Integer(),
+  overdueTasks: Type.Integer(),
+  caseloadTarget: Type.Integer(),
+});
+
+export const TeamSummary = Type.Object({
+  team: Team,
+  supervisor: User,
+  caseManagers: Type.Integer(),
+  activeCases: Type.Integer(),
+  needsAttention: Type.Integer(),
+  overdueTasks: Type.Integer(),
+  unassignedCases: Type.Integer(),
+});
+
 export const DashboardSummary = Type.Object({
   asOf: Timestamp(),
   today: DateOnly(),
+  scope: DashboardScope,
+  scopeLabel: Type.String({ description: "e.g. 'Your caseload', 'Community Support team'" }),
   metrics: Type.Object({
     activeCases: Type.Integer(),
     needsAttention: Type.Integer(),
     overdueTasks: Type.Integer(),
     upcomingFollowUps: Type.Integer({ description: 'Active tasks due today through the next 7 days' }),
+    unassignedCases: Type.Integer({ description: 'Active cases in scope with no case manager' }),
   }),
   priorityWork: Type.Array(
-    Type.Object({ caseId: Type.String(), memberDisplayName: Type.String(), reason: AttentionReason }),
+    Type.Object({
+      caseId: Type.String(),
+      memberDisplayName: Type.String(),
+      assigneeName: Nullable(Type.String()),
+      reason: AttentionReason,
+    }),
   ),
   upcomingTasks: Type.Array(TaskWithMember),
   recentActivity: Type.Array(ActivityEvent),
+  workload: Type.Array(WorkloadRow, { description: 'Per case manager. Team and organization scopes only.' }),
+  teams: Type.Array(TeamSummary, { description: 'Per team. Organization scope only.' }),
 });
 
 export type Role = Static<typeof Role>;
@@ -229,6 +286,12 @@ export type TaskStatus = Static<typeof TaskStatus>;
 export type ActivityType = Static<typeof ActivityType>;
 export type ApiError = Static<typeof ApiError>;
 export type User = Static<typeof User>;
+export type StaffMember = Static<typeof StaffMember>;
+export type Team = Static<typeof Team>;
+export type Organization = Static<typeof Organization>;
+export type DashboardScope = Static<typeof DashboardScope>;
+export type WorkloadRow = Static<typeof WorkloadRow>;
+export type TeamSummary = Static<typeof TeamSummary>;
 export type Member = Static<typeof Member>;
 export type AttentionReason = Static<typeof AttentionReason>;
 export type CaseQueueRow = Static<typeof CaseQueueRow>;

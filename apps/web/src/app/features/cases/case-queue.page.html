@@ -23,15 +23,27 @@
     <mat-label>Assigned to</mat-label>
     <mat-select
       [value]="filters().assignee"
-      (valueChange)="update({ assignee: $event === 'me' ? null : $event })"
+      (valueChange)="update({ assignee: $event === defaultAssignee() ? null : $event })"
     >
-      <mat-option value="me">Me</mat-option>
+      @if (session.user()?.role === 'case_manager') {
+        <mat-option value="me">Me</mat-option>
+      }
+      @if (session.myTeam(); as team) {
+        <mat-option value="team">My team ({{ team.name }})</mat-option>
+      }
       <mat-option value="all">Anyone</mat-option>
       <mat-option value="unassigned">Unassigned</mat-option>
-      @for (u of caseManagers(); track u.id) {
-        @if (u.id !== session.userId()) {
-          <mat-option [value]="u.id">{{ u.displayName }}</mat-option>
+      @if (session.user()?.role === 'administrator') {
+        @for (g of teamGroups(); track g.team.id) {
+          <mat-option [value]="'team:' + g.team.id">{{ g.team.name }} team</mat-option>
         }
+      }
+      @for (g of teamGroups(); track g.team.id) {
+        <mat-optgroup [label]="g.team.name">
+          @for (u of g.users; track u.id) {
+            <mat-option [value]="u.id">{{ u.displayName }}</mat-option>
+          }
+        </mat-optgroup>
       }
     </mat-select>
   </mat-form-field>
@@ -195,8 +207,10 @@
         icon="search"
         title="No cases match these filters"
         [detail]="
-          filters().assignee === 'me'
-            ? 'Only your cases are shown. Try Assigned to: Anyone, or reset the filters.'
+          filters().assignee === 'me' || filters().assignee === 'team'
+            ? 'Only ' +
+              (filters().assignee === 'me' ? 'your' : 'your team\'s') +
+              ' cases are shown. Try Assigned to: Anyone, or reset the filters.'
             : 'Try a different search or reset the filters.'
         "
       >

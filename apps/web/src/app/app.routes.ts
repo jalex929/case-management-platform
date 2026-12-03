@@ -26,6 +26,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/tasks/tasks.page').then((m) => m.TasksPage),
   },
   {
+    path: 'team',
+    title: 'Team',
+    loadComponent: () => import('./features/team/team.page').then((m) => m.TeamPage),
+  },
+  {
     path: 'settings',
     title: 'Settings',
     loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage),

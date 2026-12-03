@@ -4,10 +4,20 @@ export type Db = Database.Database;
 
 /** Schema. Overdue is deliberately not a column: it is computed from status and due_date. */
 const SCHEMA = `
+-- supervisor_id has no foreign key: teams and users point at each other, and teams are inserted first.
+CREATE TABLE IF NOT EXISTS teams (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  focus TEXT NOT NULL,
+  supervisor_id TEXT NOT NULL,
+  caseload_target INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   display_name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('case_manager','supervisor','administrator'))
+  role TEXT NOT NULL CHECK (role IN ('case_manager','supervisor','administrator')),
+  title TEXT NOT NULL,
+  team_id TEXT REFERENCES teams(id)
 );
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,
@@ -21,6 +31,7 @@ CREATE TABLE IF NOT EXISTS members (
 CREATE TABLE IF NOT EXISTS cases (
   id TEXT PRIMARY KEY,
   member_id TEXT NOT NULL REFERENCES members(id),
+  team_id TEXT NOT NULL REFERENCES teams(id),
   assigned_user_id TEXT REFERENCES users(id),
   status TEXT NOT NULL CHECK (status IN ('open','in_progress','on_hold','closed')),
   priority TEXT NOT NULL CHECK (priority IN ('low','normal','high')),
@@ -58,12 +69,22 @@ CREATE TABLE IF NOT EXISTS activity_events (
   summary TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS activity_case ON activity_events(case_id, occurred_at);
+CREATE INDEX IF NOT EXISTS cases_team ON cases(team_id, assigned_user_id);
 CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
 `;
+
+/** Bump when SCHEMA changes. The data is synthetic, so an older file is dropped and reseeded, not migrated. */
+const SCHEMA_VERSION = 2;
+const ALL_TABLES = ['activity_events', 'tasks', 'cases', 'members', 'users', 'teams', 'counters'];
 
 export function openDb(file: string): Db {
   const db = new Database(file);
   db.pragma('journal_mode = WAL');
+  if ((db.pragma('user_version', { simple: true }) as number) < SCHEMA_VERSION) {
+    db.pragma('foreign_keys = OFF');
+    for (const t of ALL_TABLES) db.exec(`DROP TABLE IF EXISTS ${t}`);
+    db.pragma(`user_version = ${SCHEMA_VERSION}`);
+  }
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
   return db;

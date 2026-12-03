@@ -1,6 +1,6 @@
 import { HttpHandlerFn, HttpRequest } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import type { User } from 'contracts/web';
+import type { Organization, StaffMember, Team, User } from 'contracts/web';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from './api';
 
@@ -24,20 +24,28 @@ const PERSONA_IDS: readonly string[] = Object.values(DEMO_PERSONAS);
 export class DemoSession {
   private readonly api = inject(ApiClient);
 
-  readonly users = signal<User[]>([]);
+  readonly users = signal<StaffMember[]>([]);
+  /** How the department is set up: director, teams, supervisors. */
+  readonly organization = signal<Organization | null>(null);
   readonly userId = signal<string>(readStoredUser());
   readonly today = signal<string>(new Date().toISOString().slice(0, 10));
   readonly timeZone = signal<string>('America/Chicago');
   /** Set when this is the shared public demo, whose data resets on a schedule. */
   readonly demoReset = signal<{ resetEveryMinutes: number; nextResetAt: string } | null>(null);
   readonly user = computed(() => this.users().find((u) => u.id === this.userId()) ?? null);
+  readonly teams = computed<Team[]>(() => this.organization()?.teams ?? []);
+  /** The signed-in user's team (null for the director). */
+  readonly myTeam = computed(() => this.teamById(this.user()?.teamId ?? null));
+  /** Who the signed-in user reports to: their supervisor, or the director for a supervisor. */
+  readonly reportsTo = computed(() => this.managerOf(this.user()));
   /** Bumped whenever data changes, so open views know to refetch. */
   readonly dataVersion = signal(0);
 
   async init(): Promise<void> {
     try {
-      const [users, ctx] = await Promise.all([
-        firstValueFrom(this.api.get<User[]>('/users')),
+      const [users, org, ctx] = await Promise.all([
+        firstValueFrom(this.api.get<StaffMember[]>('/users')),
+        firstValueFrom(this.api.get<Organization>('/organization')),
         firstValueFrom(
           this.api.get<{
             today: string;
@@ -47,6 +55,7 @@ export class DemoSession {
         ),
       ]);
       this.users.set(users);
+      this.organization.set(org);
       this.today.set(ctx.today);
       this.timeZone.set(ctx.timeZone);
       this.demoReset.set(ctx.demo ?? null);
@@ -66,6 +75,20 @@ export class DemoSession {
       /* storage unavailable: the choice lasts for this tab only */
     }
     this.dataChanged();
+  }
+
+  teamById(id: string | null): Team | null {
+    return this.teams().find((t) => t.id === id) ?? null;
+  }
+
+  person(id: string | null | undefined): StaffMember | null {
+    return this.users().find((u) => u.id === id) ?? null;
+  }
+
+  managerOf(u: StaffMember | null): StaffMember | null {
+    if (!u || u.role === 'administrator') return null;
+    if (u.role === 'supervisor') return this.person(this.organization()?.directorId);
+    return this.person(this.teamById(u.teamId)?.supervisorId);
   }
 
   viewAs(role: User['role']): void {

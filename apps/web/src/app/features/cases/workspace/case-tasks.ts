@@ -121,7 +121,7 @@ export class CaseTasks {
     const c = this.ctx.detail();
     if (!c) return;
     const name = `${c.member.preferredName ?? c.member.firstName} ${c.member.lastName}`;
-    openTaskDialog(this.dialog, { caseId: c.id, memberName: name })
+    openTaskDialog(this.dialog, { caseId: c.id, memberName: name, teamId: c.team.id })
       .afterClosed()
       .subscribe((task) => {
         if (task)

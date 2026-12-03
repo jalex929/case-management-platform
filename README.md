@@ -16,7 +16,13 @@ A case manager has three questions all day: _what needs me now_, _what's going o
 - **Case queue:** search by name or ID, filter by assignee, status, priority and overdue work, sort, and page. Everything runs on the server, and the filters live in the URL.
 - **Member workspace:** summary, open tasks and recent activity, with Overview, Tasks and Activity tabs.
 - **Follow-up in a few keystrokes:** quick due dates, the assignee filled in, and an error summary that links to each field that needs fixing.
-- **Roles:** a "View as" menu switches between case manager, supervisor and administrator, each with a note on what that role can do. The signed-in person's name and role show beside it. The API enforces what each role can change, and a view-only screen explains why.
+- **A department, not a list of users:** a director leads two teams (Community Support and Care Transitions), each with a supervisor, case managers and a caseload target. The Team page shows the reporting lines and who can do what.
+- **A dashboard for each role:** a case manager sees their caseload and their team (who they report to, their teammates). A supervisor sees their team's workload by case manager against the target, plus unassigned cases. The director sees both teams side by side.
+- **Roles enforced by the API:** a "View as" menu switches between case manager, supervisor and administrator, and the signed-in person's name, role and team show beside it. Case managers change their own cases, supervisors their team's, and the director views everything but changes nothing. A view-only screen explains why.
+
+| Supervisor: team workload                                             | Director: the department                                          | Team: reporting lines                 |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
+| ![Supervisor dashboard](docs/screenshots/10-supervisor-dashboard.png) | ![Director dashboard](docs/screenshots/11-director-dashboard.png) | ![Team](docs/screenshots/12-team.png) |
 
 | Case queue                                        | Follow-up dialog                                              | View-only, explained                            |
 | ------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------- |
@@ -69,8 +75,8 @@ Automated scans catch only part of the picture, so this is **not** a conformance
 
 Run on 2026-12-03:
 
-- 57 unit and API tests passing (contracts 12, API 27, web 18)
-- 22 Playwright end-to-end tests passing, including the keyboard-only journey and the accessibility scans
+- 62 unit and API tests passing (contracts 12, API 32, web 18)
+- 26 Playwright end-to-end tests passing, including the keyboard-only journey and the accessibility scans
 - lint and type check clean
 
 ```sh
@@ -119,7 +125,7 @@ The project's agent rules ([CLAUDE.md](CLAUDE.md)) also forbid:
 Next:
 
 1. A member view as a fourth role: their plan and next step in plain language ([concept](docs/design/flows.html)).
-2. Dashboards for the supervisor (the team's caseload) and administrator, who today see an empty personal workload.
-3. Notes and the full activity history.
+2. Notes and the full activity history.
+3. Supervisor actions: assign unassigned cases and rebalance caseloads from the workload table.
 
 Later: assessments, care plans, a tasks page, and the manual accessibility review. The full backlog is in [docs/plan.md](docs/plan.md).

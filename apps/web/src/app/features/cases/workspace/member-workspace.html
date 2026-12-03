@@ -41,6 +41,10 @@
           <dd>{{ c.assignee?.displayName ?? 'Unassigned' }}</dd>
         </div>
         <div>
+          <dt>Team</dt>
+          <dd>{{ c.team.name }}</dd>
+        </div>
+        <div>
           <dt>Next follow-up</dt>
           <dd>
             @if (c.nextFollowUp) {

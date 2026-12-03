@@ -16,8 +16,8 @@ type Role = keyof typeof ROLE_LABEL;
 /** What each role can do, shown under its name in the "View as" menu. */
 const ROLE_HINT: Record<Role, string> = {
   case_manager: 'Works their own caseload',
-  supervisor: 'Can change any case',
-  administrator: 'Manages the team; cases are view-only',
+  supervisor: "Leads a team; can change the team's cases",
+  administrator: 'Directs the department; sees everything, changes no cases',
 };
 
 /** Application shell: skip link, banner, primary navigation, main landmark. */
@@ -38,6 +38,7 @@ export class App {
     { path: '/dashboard', label: 'Dashboard', icon: 'home' },
     { path: '/cases', label: 'Cases', icon: 'folder' },
     { path: '/tasks', label: 'Tasks', icon: 'list' },
+    { path: '/team', label: 'Team', icon: 'users' },
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ];
 

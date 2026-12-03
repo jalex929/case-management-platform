@@ -86,7 +86,7 @@ export class MemberWorkspace {
   protected newFollowUp() {
     const c = this.ctx.detail();
     if (!c) return;
-    openTaskDialog(this.dialog, { caseId: c.id, memberName: this.memberName() })
+    openTaskDialog(this.dialog, { caseId: c.id, memberName: this.memberName(), teamId: c.team.id })
       .afterClosed()
       .subscribe((task) => {
         if (task) {

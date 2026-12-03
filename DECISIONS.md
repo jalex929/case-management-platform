@@ -48,3 +48,12 @@ Each entry records the date, the decision and who made it:
 - **build default:** Each role in the menu carries one line on what it can do. The view-only case is shown by Dana opening another case manager's case. A stored user who isn't one of the three falls back to Dana.
 - **build default:** Reset filters sits beside the result count and shows only when there's something to reset. Pages never scroll sideways at 390px; an E2E test checks it.
 - **build default:** Component style budget warning raised from 4 kB to 6 kB; the app shell holds the header, nav and profile styles. The error limit stays at 8 kB.
+
+## 2026-12-03: The department behind the roles
+
+- **Jay's:** Each role gets a meaningful view, and the hierarchy shows how the organization is set up. The director (administrator) gets a whole-department snapshot, a supervisor has a team to manage, and a case manager sees their cases plus who they report to.
+- **build default:** The structure is a Care Management department: the director Jess Novak leads two teams. Community Support (supervisor Pat Reyes, 4 case managers, target 30 active cases each) serves members living at home. Care Transitions (supervisor Lee Hargrove, 3 case managers, target 25) serves members moving between care settings. Seed grows to 210 cases, split by team size, and about 1 in 20 active cases waits unassigned. Supervisors hold a few case reviews of their own.
+- **build default:** Supervisors can change only their own team's cases (before this, any case). Tasks can only be assigned to someone on the case's team. The API enforces both.
+- **build default:** One dashboard endpoint, scoped by role (`mine`, `team`, `organization`) with the same metrics, so the numbers roll up. The supervisor and director views swap "Upcoming follow-ups" for "Unassigned cases". A workload table shows active cases against the caseload target, with a worded "Over target" flag, not color alone.
+- **build default:** New Team page (everyone can see it): where you fit, the org chart as a nested list, and a "who can do what" table. Case pages show the owning team. The queue's default "Assigned to" follows the role: me, my team, or anyone.
+- **build default:** Schema version 2. An older local database file is dropped and reseeded (synthetic data, so no migration).

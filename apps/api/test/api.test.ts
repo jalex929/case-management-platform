@@ -1,4 +1,12 @@
-import { isOverdue, type CaseQueuePage, type DashboardSummary, type TaskPage, type TaskWithMember } from 'contracts';
+import {
+  isOverdue,
+  type CaseQueuePage,
+  type DashboardSummary,
+  type Organization,
+  type StaffMember,
+  type TaskPage,
+  type TaskWithMember,
+} from 'contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { fixedClock, today } from '../src/clock.ts';
@@ -233,6 +241,18 @@ describe('tasks', () => {
     expect(supervisor.statusCode).toBe(201);
   });
 
+  it("limits a supervisor to their own team's cases", async () => {
+    const caseId = myOpenCase(); // Dana is on Community Support
+    const otherSupervisor = await send(
+      'POST',
+      '/api/tasks',
+      { caseId, title: 'Other team', dueDate: '2026-12-05' },
+      'USR-sup-hargrove',
+    );
+    expect(otherSupervisor.statusCode).toBe(403);
+    expect(otherSupervisor.json<{ message: string }>().message).toContain('Community Support');
+  });
+
   it('returns 404 for a missing task', async () => {
     expect((await send('PATCH', '/api/tasks/TSK-999999', { version: 1, status: 'completed' })).statusCode).toBe(404);
   });
@@ -249,6 +269,59 @@ describe('dashboard', () => {
     const overdue = (await get('/api/tasks?assignee=me&overdue=true&pageSize=100')).json<TaskPage>();
     expect(d.metrics.overdueTasks).toBe(overdue.total);
     expect(d.today).toBe('2026-12-02');
+  });
+
+  it("scopes a supervisor's dashboard to their team, with each case manager's workload", async () => {
+    const d = (await get('/api/dashboard/summary', 'USR-sup-reyes')).json<DashboardSummary>();
+    expect(d.scope).toBe('team');
+    expect(d.scopeLabel).toBe('Community Support team');
+    const team = (
+      await get('/api/cases?team=mine&status=open,in_progress,on_hold&pageSize=100', 'USR-sup-reyes')
+    ).json<CaseQueuePage>();
+    expect(d.metrics.activeCases).toBe(team.total);
+    expect(d.workload.map((w) => w.user.displayName)).toEqual([
+      'Chris Okafor',
+      'Dana Alvarez',
+      'Jamie Ferreira',
+      'Sam Lindqvist',
+    ]);
+    // Assigned plus unassigned adds up to the team total.
+    expect(d.workload.reduce((n, w) => n + w.activeCases, 0) + d.metrics.unassignedCases).toBe(team.total);
+    expect(d.teams).toEqual([]);
+  });
+
+  it('gives the director the whole department, with a summary per team that adds up', async () => {
+    const d = (await get('/api/dashboard/summary', 'USR-adm-novak')).json<DashboardSummary>();
+    expect(d.scope).toBe('organization');
+    expect(d.teams.map((t) => t.team.name)).toEqual(['Community Support', 'Care Transitions']);
+    expect(d.teams.reduce((n, t) => n + t.activeCases, 0)).toBe(d.metrics.activeCases);
+    expect(d.teams.reduce((n, t) => n + t.overdueTasks, 0)).toBe(d.metrics.overdueTasks);
+    expect(d.workload).toHaveLength(7);
+  });
+
+  it("keeps a case manager's dashboard to their own caseload", async () => {
+    const d = (await get('/api/dashboard/summary')).json<DashboardSummary>();
+    expect(d.scope).toBe('mine');
+    expect(d.workload).toEqual([]);
+    expect(d.metrics.unassignedCases).toBe(0);
+  });
+});
+
+describe('organization', () => {
+  it('describes the reporting lines: director, supervisors, teams', async () => {
+    const org = (await get('/api/organization', null)).json<Organization>();
+    const people = (await get('/api/users', null)).json<StaffMember[]>();
+    const director = people.find((p) => p.id === org.directorId)!;
+    expect(director).toMatchObject({ role: 'administrator', teamId: null });
+    for (const team of org.teams) {
+      const supervisor = people.find((p) => p.id === team.supervisorId)!;
+      expect(supervisor).toMatchObject({ role: 'supervisor', teamId: team.id });
+      expect(people.filter((p) => p.role === 'case_manager' && p.teamId === team.id).length).toBeGreaterThan(0);
+    }
+    // Every case manager is on exactly one team.
+    expect(people.filter((p) => p.role === 'case_manager').every((p) => org.teams.some((t) => t.id === p.teamId))).toBe(
+      true,
+    );
   });
 });
 

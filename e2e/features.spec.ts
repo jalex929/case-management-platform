@@ -43,10 +43,10 @@ test.describe('case queue', () => {
   test('pagination moves through results', async ({ page }) => {
     await page.goto('/cases?assignee=all');
     await settled(page);
-    await expect(page.getByRole('status').first()).toContainText('Showing 1–25 of 160');
+    await expect(page.getByRole('status').first()).toContainText('Showing 1–25 of 210');
     await page.getByRole('button', { name: 'Next page' }).click();
     await expect(page).toHaveURL(/page=2/);
-    await expect(page.getByRole('status').first()).toContainText('Showing 26–50 of 160');
+    await expect(page.getByRole('status').first()).toContainText('Showing 26–50 of 210');
   });
 
   test('a search with no results explains why and offers a reset', async ({ page }) => {
@@ -77,13 +77,13 @@ test.describe('tasks', () => {
   test('completing a task updates the list and the activity timeline', async ({ page }) => {
     await page.goto(`/cases/${FIXTURES.busyCase.id}/tasks`);
     await settled(page);
-    const complete = page.getByRole('button', { name: 'Mark complete: Mail appointment reminder letter' });
+    const complete = page.getByRole('button', { name: `Mark complete: ${FIXTURES.busyCase.openTask}` });
     await complete.click();
-    await expect(page.getByRole('button', { name: 'Reopen: Mail appointment reminder letter' })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Reopen: ${FIXTURES.busyCase.openTask}` })).toBeVisible();
     await page.getByRole('tab', { name: 'Activity' }).click();
     await expect(page).toHaveURL(/\/activity$/);
     await expect(page.locator('app-timeline-item').first()).toContainText(
-      'Task completed: Mail appointment reminder letter',
+      `Task completed: ${FIXTURES.busyCase.openTask}`,
     );
     await expect(page.locator('app-timeline-item').first()).toContainText('Dana Alvarez');
   });
@@ -105,23 +105,50 @@ test.describe('tasks', () => {
     await settled(page);
     const profile = page.locator('.profile');
     await expect(profile).toContainText(FIXTURES.user);
-    await expect(profile).toContainText('Case manager');
+    await expect(profile).toContainText('Case manager · Community Support');
+    await expect(page.getByRole('heading', { name: 'Your team: Community Support' })).toBeVisible();
+    await expect(page.getByRole('region', { name: /Your team/ })).toContainText('Pat Reyes');
 
     await page.getByRole('combobox', { name: /View as/ }).click();
     await expect(page.getByRole('option')).toHaveText([/Case manager/, /Supervisor/, /Administrator/]);
     await page.getByRole('option', { name: /Supervisor/ }).click();
     await expect(profile).toContainText('Pat Reyes');
-    await expect(profile).toContainText('Supervisor');
+    await expect(profile).toContainText('Supervisor · Community Support');
+    await settled(page);
+    const workload = page.getByRole('region', { name: 'Team workload' });
+    await expect(workload.getByRole('row')).toHaveCount(5); // header + 4 case managers
+    await expect(workload).toContainText(FIXTURES.user);
 
-    // A supervisor can change any case, including one assigned to someone else.
+    // A supervisor can change any case on their team, but not another team's.
     await page.goto(`/cases/${FIXTURES.otherCase.id}/tasks`);
     await settled(page);
     await expect(page.getByRole('button', { name: 'New follow-up' }).first()).toBeVisible();
+    await page.goto(`/cases/${FIXTURES.otherTeamCase.id}/tasks`);
+    await settled(page);
+    await expect(page.getByRole('note')).toContainText('Care Transitions team');
+
+    await page.getByRole('combobox', { name: /View as/ }).click();
+    await page.getByRole('option', { name: /Administrator/ }).click();
+    await settled(page);
+    await expect(page.getByRole('heading', { name: 'Teams' })).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(2);
+    await expect(page.getByRole('region', { name: 'Workload by case manager' })).toContainText('Over target');
 
     // Restore the default role for other tests in this browser context.
     await page.getByRole('combobox', { name: /View as/ }).click();
     await page.getByRole('option', { name: /Case manager/ }).click();
     await expect(profile).toContainText(FIXTURES.user);
+  });
+
+  test('the Team page shows the reporting lines and marks you', async ({ page }) => {
+    await page.goto('/team');
+    await settled(page);
+    await expect(page.getByRole('region', { name: 'Where you fit' })).toContainText('report to Pat Reyes');
+    const mine = page.getByRole('article', { name: /Community Support/ });
+    await expect(mine).toContainText('Your team');
+    await expect(mine.getByRole('listitem').filter({ hasText: FIXTURES.user })).toContainText('You');
+    await expect(page.getByRole('article', { name: /Care Transitions/ })).toContainText('Lee Hargrove');
+    await expect(page.getByRole('table')).toContainText('Any case on their team');
   });
 
   test('unknown case shows a recoverable not-found state', async ({ page }) => {
@@ -134,7 +161,14 @@ test.describe('tasks', () => {
 test.describe('small screens', () => {
   test.use({ viewport: { width: 390, height: 800 } });
   test('no main page is wider than a phone screen', async ({ page }) => {
-    for (const url of ['/dashboard', '/cases', `/cases/${FIXTURES.busyCase.id}/overview`, '/tasks', '/settings']) {
+    for (const url of [
+      '/dashboard',
+      '/cases',
+      `/cases/${FIXTURES.busyCase.id}/overview`,
+      '/tasks',
+      '/team',
+      '/settings',
+    ]) {
       await page.goto(url);
       await settled(page);
       const { scroll, client } = await page.evaluate(() => ({

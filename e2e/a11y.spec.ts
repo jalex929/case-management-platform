@@ -13,6 +13,7 @@ const SCREENS = [
   ['member tasks', `/cases/${FIXTURES.busyCase.id}/tasks`],
   ['member activity', `/cases/${FIXTURES.busyCase.id}/activity`],
   ['my tasks', '/tasks?view=overdue'],
+  ['team', '/team'],
   ['settings', '/settings'],
 ] as const;
 
@@ -21,6 +22,20 @@ for (const [name, url] of SCREENS) {
     await page.goto(url);
     await settled(page);
     expect(await axe(page)).toEqual([]);
+  });
+}
+
+for (const [role, userId] of [
+  ['supervisor', 'USR-sup-reyes'],
+  ['director', 'USR-adm-novak'],
+] as const) {
+  test(`no axe violations: ${role} dashboard`, async ({ page }) => {
+    await page.goto('/settings');
+    await page.evaluate((id) => localStorage.setItem('cmp.demoUserId', id), userId);
+    await page.goto('/dashboard');
+    await settled(page);
+    expect(await axe(page)).toEqual([]);
+    await page.evaluate(() => localStorage.removeItem('cmp.demoUserId'));
   });
 }
 

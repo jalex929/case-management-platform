@@ -47,7 +47,10 @@
         <span class="visually-hidden">Signed in as </span>
         <span class="profile-name">{{ user.displayName }}</span>
         <span class="visually-hidden">, </span>
-        <span class="profile-role">{{ roleLabel[user.role] }}</span>
+        <span class="profile-role"
+          >{{ roleLabel[user.role]
+          }}{{ session.myTeam() ? ' · ' + session.myTeam()!.name : '' }}</span
+        >
       </span>
     </p>
   }

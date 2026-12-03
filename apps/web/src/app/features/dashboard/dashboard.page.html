@@ -1,25 +1,29 @@
 <ds-page-header
   heading="Dashboard"
-  [subtitle]="
-    firstName()
-      ? 'Your workload for ' + (session.today() | date8601) + ', ' + firstName() + '.'
-      : 'Your workload today.'
-  "
+  [subtitle]="subtitle().lead + ' ' + (subtitle().date | date8601) + subtitle().tail"
 />
 
 @if (state().status === 'error' && !data()) {
   <ds-error-state [message]="$any(state()).error.message" (retry)="retry()" />
 } @else {
   <section aria-labelledby="workload-heading">
-    <h2 id="workload-heading" class="visually-hidden">Workload summary</h2>
+    <h2 id="workload-heading" class="visually-hidden">
+      {{ data()?.scopeLabel ?? 'Workload' }} summary
+    </h2>
     <div class="metrics">
       <ds-metric-card
         label="Active cases"
         icon="folder"
         [value]="data()?.metrics?.activeCases ?? null"
-        hint="Assigned to you, not closed"
+        [hint]="
+          scope() === 'mine'
+            ? 'Assigned to you, not closed'
+            : scope() === 'team'
+              ? 'On your team, not closed'
+              : 'Across both teams, not closed'
+        "
         link="/cases"
-        [query]="{ assignee: 'me', status: 'open,in_progress,on_hold' }"
+        [query]="{ assignee: scopeAssignee(), status: 'open,in_progress,on_hold' }"
       />
       <ds-metric-card
         label="Need attention"
@@ -28,34 +32,199 @@
         [value]="data()?.metrics?.needsAttention ?? null"
         hint="Cases with overdue work"
         link="/cases"
-        [query]="{ assignee: 'me', needsAttention: true }"
+        [query]="{ assignee: scopeAssignee(), needsAttention: true }"
       />
-      <ds-metric-card
-        label="Overdue tasks"
-        icon="clock"
-        tone="danger"
-        [value]="data()?.metrics?.overdueTasks ?? null"
-        hint="Past their due date"
-        link="/tasks"
-        [query]="{ view: 'overdue' }"
-      />
-      <ds-metric-card
-        label="Upcoming follow-ups"
-        icon="list"
-        [value]="data()?.metrics?.upcomingFollowUps ?? null"
-        hint="Due in the next 7 days"
-        link="/tasks"
-        [query]="{ view: 'upcoming' }"
-      />
+      @if (scope() === 'mine') {
+        <ds-metric-card
+          label="Overdue tasks"
+          icon="clock"
+          tone="danger"
+          [value]="data()?.metrics?.overdueTasks ?? null"
+          hint="Past their due date"
+          link="/tasks"
+          [query]="{ view: 'overdue' }"
+        />
+        <ds-metric-card
+          label="Upcoming follow-ups"
+          icon="list"
+          [value]="data()?.metrics?.upcomingFollowUps ?? null"
+          hint="Due in the next 7 days"
+          link="/tasks"
+          [query]="{ view: 'upcoming' }"
+        />
+      } @else {
+        <ds-metric-card
+          label="Overdue tasks"
+          icon="clock"
+          tone="danger"
+          [value]="data()?.metrics?.overdueTasks ?? null"
+          hint="Past their due date, on any case"
+          link="/cases"
+          [query]="{ assignee: scopeAssignee(), overdue: true }"
+        />
+        <ds-metric-card
+          label="Unassigned cases"
+          icon="inbox"
+          [value]="data()?.metrics?.unassignedCases ?? null"
+          hint="Waiting for a case manager"
+          link="/cases"
+          [query]="{ assignee: 'unassigned' }"
+        />
+      }
     </div>
   </section>
+
+  @if (scope() === 'mine' && session.myTeam(); as team) {
+    <section class="card panel my-team" aria-labelledby="my-team-heading">
+      <div class="my-team-head">
+        <h2 id="my-team-heading">Your team: {{ team.name }}</h2>
+        <a routerLink="/team">See the whole department</a>
+      </div>
+      <p class="muted small">{{ team.focus }}</p>
+      <div class="my-team-body">
+        <div>
+          <h3 class="group">You report to</h3>
+          @if (session.reportsTo(); as boss) {
+            <ds-person [name]="boss.displayName" [detail]="boss.title" />
+          }
+        </div>
+        <div>
+          <h3 class="group">Teammates</h3>
+          <ul class="mates" role="list">
+            @for (u of teammates(); track u.id) {
+              <li><ds-person [name]="u.displayName" [detail]="u.title" /></li>
+            }
+          </ul>
+        </div>
+        <div>
+          <h3 class="group">Caseload target</h3>
+          <p class="target">
+            <strong>{{ data()?.metrics?.activeCases ?? '…' }}</strong> of
+            {{ team.caseloadTarget }} active cases
+          </p>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (scope() === 'organization') {
+    <section aria-labelledby="teams-heading" class="teams-section">
+      <h2 id="teams-heading">Teams</h2>
+      @if (!data()) {
+        <ds-skeleton [lines]="4" />
+      } @else {
+        <div class="team-cards">
+          @for (t of data()!.teams; track t.team.id) {
+            <article class="card panel team-card" [attr.aria-labelledby]="'tc-' + t.team.id">
+              <h3 [id]="'tc-' + t.team.id">{{ t.team.name }}</h3>
+              <p class="muted small">{{ t.team.focus }}</p>
+              <ds-person
+                [name]="t.supervisor.displayName"
+                [detail]="'Supervisor · ' + t.caseManagers + ' case managers'"
+              />
+              <dl class="stats">
+                <div>
+                  <dt>Active cases</dt>
+                  <dd>{{ t.activeCases }}</dd>
+                </div>
+                <div>
+                  <dt>Need attention</dt>
+                  <dd>{{ t.needsAttention }}</dd>
+                </div>
+                <div>
+                  <dt>Overdue tasks</dt>
+                  <dd>{{ t.overdueTasks }}</dd>
+                </div>
+                <div>
+                  <dt>Unassigned</dt>
+                  <dd>{{ t.unassignedCases }}</dd>
+                </div>
+              </dl>
+              <a
+                routerLink="/cases"
+                [queryParams]="{
+                  assignee: 'team:' + t.team.id,
+                  status: 'open,in_progress,on_hold',
+                }"
+                >Open {{ t.team.name }} cases</a
+              >
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  @if (scope() !== 'mine') {
+    <section class="card panel" aria-labelledby="staff-heading">
+      <h2 id="staff-heading">
+        {{ scope() === 'team' ? 'Team workload' : 'Workload by case manager' }}
+      </h2>
+      <p class="muted small">
+        Active cases against the team's caseload target, and work that's slipping. Select a name to
+        open their cases.
+      </p>
+      @if (!data()) {
+        <ds-skeleton [lines]="5" />
+      } @else {
+        <div class="table-scroll">
+          <table class="workload">
+            <thead>
+              <tr>
+                <th scope="col">Case manager</th>
+                <th scope="col">Active cases</th>
+                <th scope="col" class="num">Need attention</th>
+                <th scope="col" class="num">Overdue tasks</th>
+              </tr>
+            </thead>
+            @for (g of workloadGroups(); track g.team.id) {
+              <tbody>
+                @if (scope() === 'organization') {
+                  <tr class="group-row">
+                    <th scope="rowgroup" colspan="4">{{ g.team.name }}</th>
+                  </tr>
+                }
+                @for (r of g.rows; track r.user.id) {
+                  <tr>
+                    <th scope="row">
+                      <a routerLink="/cases" [queryParams]="{ assignee: r.user.id }">{{
+                        r.user.displayName
+                      }}</a>
+                    </th>
+                    <td>
+                      <span class="load">
+                        <span class="bar" aria-hidden="true"
+                          ><span
+                            [style.width.%]="load(r)"
+                            [class.over]="r.activeCases > r.caseloadTarget"
+                          ></span
+                        ></span>
+                        <span class="load-text"
+                          >{{ r.activeCases }} of {{ r.caseloadTarget }}
+                          @if (r.activeCases > r.caseloadTarget) {
+                            <ds-flag>Over target</ds-flag>
+                          }
+                        </span>
+                      </span>
+                    </td>
+                    <td class="num">{{ r.needsAttention }}</td>
+                    <td class="num">{{ r.overdueTasks }}</td>
+                  </tr>
+                }
+              </tbody>
+            }
+          </table>
+        </div>
+      }
+    </section>
+  }
 
   <div class="columns">
     <section class="card panel" aria-labelledby="priority-heading">
       <h2 id="priority-heading">Priority work</h2>
       <p class="muted small">
-        Cases flagged by the demo's operational rules. These are reminders, not clinical risk
-        scores.
+        {{ scope() === 'mine' ? 'Your cases' : scope() === 'team' ? "Your team's cases" : 'Cases' }}
+        flagged by the demo's operational rules. These are reminders, not clinical risk scores.
       </p>
       @if (!data()) {
         <ds-skeleton [lines]="5" />
@@ -63,14 +232,23 @@
         <ds-empty-state
           icon="check-circle"
           title="Nothing overdue"
-          detail="None of your cases have overdue tasks right now."
+          detail="No cases have overdue tasks right now."
         />
       } @else {
         <ul class="rows">
           @for (item of data()!.priorityWork; track item.caseId + item.reason.rule) {
             <li>
-              <a [routerLink]="['/cases', item.caseId, 'overview']">{{ item.memberDisplayName }}</a>
-              <span class="muted mono">{{ item.caseId }}</span>
+              <span class="grow">
+                <a [routerLink]="['/cases', item.caseId, 'overview']">{{
+                  item.memberDisplayName
+                }}</a>
+                <span class="muted block"
+                  >{{ item.caseId
+                  }}{{
+                    scope() === 'mine' ? '' : ' · ' + (item.assigneeName ?? 'Unassigned')
+                  }}</span
+                >
+              </span>
               <ds-flag>{{ item.reason.label }}</ds-flag>
             </li>
           }
@@ -78,56 +256,68 @@
       }
     </section>
 
-    <section class="card panel" aria-labelledby="upcoming-heading">
-      <h2 id="upcoming-heading">Upcoming tasks</h2>
-      <p class="muted small">Your open tasks due in the next 7 days.</p>
+    @if (scope() === 'mine') {
+      <section class="card panel" aria-labelledby="upcoming-heading">
+        <h2 id="upcoming-heading">Upcoming tasks</h2>
+        <p class="muted small">Your open tasks due in the next 7 days.</p>
+        @if (!data()) {
+          <ds-skeleton [lines]="5" />
+        } @else if (data()!.upcomingTasks.length === 0) {
+          <ds-empty-state
+            title="No tasks due this week"
+            detail="New follow-ups you schedule will appear here."
+          />
+        } @else {
+          <ul class="rows">
+            @for (t of data()!.upcomingTasks; track t.id) {
+              <li>
+                <span class="grow">
+                  <a [routerLink]="['/cases', t.caseId, 'tasks']">{{ t.title }}</a>
+                  <span class="muted block">{{ t.memberDisplayName }}</span>
+                </span>
+                <span class="due">
+                  <strong>{{ t.dueDate | relativeDue }}</strong>
+                  <span class="muted block">{{ t.dueDate | date8601 }}</span>
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    <section
+      class="card panel"
+      [class.wide]="scope() === 'mine'"
+      aria-labelledby="activity-heading"
+    >
+      <h2 id="activity-heading">
+        Recent activity on
+        {{ scope() === 'mine' ? 'your' : scope() === 'team' ? "your team's" : 'all' }}
+        cases
+      </h2>
       @if (!data()) {
-        <ds-skeleton [lines]="5" />
-      } @else if (data()!.upcomingTasks.length === 0) {
-        <ds-empty-state
-          title="No tasks due this week"
-          detail="New follow-ups you schedule will appear here."
-        />
+        <ds-skeleton [lines]="4" />
+      } @else if (data()!.recentActivity.length === 0) {
+        <ds-empty-state title="No recent activity" />
       } @else {
-        <ul class="rows">
-          @for (t of data()!.upcomingTasks; track t.id) {
+        <ol class="rows activity">
+          @for (e of data()!.recentActivity; track e.id) {
             <li>
               <span class="grow">
-                <a [routerLink]="['/cases', t.caseId, 'tasks']">{{ t.title }}</a>
-                <span class="muted block">{{ t.memberDisplayName }}</span>
+                {{ e.summary }}
+                <span class="muted block">
+                  <a [routerLink]="['/cases', e.caseId, 'activity']">{{ e.memberDisplayName }}</a>
+                  · {{ e.actor.displayName }}
+                </span>
               </span>
-              <span class="due">
-                <strong>{{ t.dueDate | relativeDue }}</strong>
-                <span class="muted block">{{ t.dueDate | date8601 }}</span>
-              </span>
+              <time class="muted" [attr.datetime]="e.occurredAt">{{
+                e.occurredAt | timestamp
+              }}</time>
             </li>
           }
-        </ul>
+        </ol>
       }
     </section>
   </div>
-
-  <section class="card panel" aria-labelledby="activity-heading">
-    <h2 id="activity-heading">Recent activity on your cases</h2>
-    @if (!data()) {
-      <ds-skeleton [lines]="4" />
-    } @else if (data()!.recentActivity.length === 0) {
-      <ds-empty-state title="No recent activity" />
-    } @else {
-      <ol class="rows activity">
-        @for (e of data()!.recentActivity; track e.id) {
-          <li>
-            <span class="grow">
-              {{ e.summary }}
-              <span class="muted block">
-                <a [routerLink]="['/cases', e.caseId, 'activity']">{{ e.memberDisplayName }}</a>
-                · {{ e.actor.displayName }}
-              </span>
-            </span>
-            <time class="muted" [attr.datetime]="e.occurredAt">{{ e.occurredAt | timestamp }}</time>
-          </li>
-        }
-      </ol>
-    }
-  </section>
 }

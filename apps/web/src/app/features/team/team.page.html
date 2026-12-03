@@ -1,0 +1,127 @@
+<ds-page-header
+  heading="Team"
+  subtitle="How the Care Management department is set up, and who you work with."
+/>
+
+@if (!session.organization() || !session.user()) {
+  <ds-skeleton [lines]="6" />
+} @else {
+  @let me = session.user()!;
+  <section class="card panel you" aria-labelledby="you-h">
+    <h2 id="you-h">Where you fit</h2>
+    @if (me.role === 'administrator') {
+      <p>
+        You direct the {{ session.organization()!.name }}: {{ counts().teams }} teams,
+        {{ counts().supervisors }} supervisors and {{ counts().caseManagers }} case managers. Your
+        dashboard shows every team side by side.
+      </p>
+    } @else if (me.role === 'supervisor') {
+      <p>
+        You lead the <strong>{{ session.myTeam()?.name }}</strong> team and report to
+        <strong>{{ session.reportsTo()?.displayName }}</strong>, {{ session.reportsTo()?.title }}.
+        You can change work on your team's cases, and your dashboard shows each case manager's
+        workload.
+      </p>
+    } @else {
+      <p>
+        You're on the <strong>{{ session.myTeam()?.name }}</strong> team and report to
+        <strong>{{ session.reportsTo()?.displayName }}</strong>, {{ session.reportsTo()?.title }}.
+        You change work on the cases assigned to you; your supervisor can step in on any case on the
+        team.
+      </p>
+    }
+  </section>
+
+  <section aria-labelledby="org-h">
+    <h2 id="org-h">{{ session.organization()!.name }}</h2>
+    <ul class="org" role="list">
+      <li class="director">
+        <div class="card node">
+          <span class="node-label">Director</span>
+          @if (director(); as d) {
+            <ds-person [name]="d.displayName" [detail]="d.title" [you]="isMe(d)" />
+          }
+        </div>
+        <ul class="teams" role="list">
+          @for (t of teams(); track t.team.id) {
+            <li>
+              <article
+                class="card team"
+                [class.mine]="t.team.id === me.teamId"
+                [attr.aria-labelledby]="'team-' + t.team.id"
+              >
+                <h3 [id]="'team-' + t.team.id">
+                  {{ t.team.name }}
+                  @if (t.team.id === me.teamId) {
+                    <span class="your-team">Your team</span>
+                  }
+                </h3>
+                <p class="focus">{{ t.team.focus }}</p>
+                <p class="target">
+                  Caseload target: {{ t.team.caseloadTarget }} active cases per case manager
+                </p>
+
+                <h4 class="group">Supervisor</h4>
+                @if (t.supervisor; as s) {
+                  <ds-person [name]="s.displayName" [detail]="s.title" [you]="isMe(s)" />
+                }
+
+                <h4 class="group">Case managers ({{ t.caseManagers.length }})</h4>
+                <ul class="people" role="list">
+                  @for (u of t.caseManagers; track u.id) {
+                    <li><ds-person [name]="u.displayName" [detail]="u.title" [you]="isMe(u)" /></li>
+                  }
+                </ul>
+              </article>
+            </li>
+          }
+        </ul>
+      </li>
+    </ul>
+  </section>
+
+  <section class="card panel" aria-labelledby="roles-h">
+    <h2 id="roles-h">Who can do what</h2>
+    <p class="muted small">
+      The API checks these rules on every change; the screens only reflect them.
+    </p>
+    <div class="table-scroll">
+      <table class="roles">
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">Ability</span></th>
+            <th scope="col">Case manager</th>
+            <th scope="col">Supervisor</th>
+            <th scope="col">Director (administrator)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">View cases</th>
+            <td>Any case</td>
+            <td>Any case</td>
+            <td>Any case</td>
+          </tr>
+          <tr>
+            <th scope="row">Change work on a case</th>
+            <td>Cases assigned to them</td>
+            <td>Any case on their team</td>
+            <td>None; view only</td>
+          </tr>
+          <tr>
+            <th scope="row">Dashboard shows</th>
+            <td>Their own caseload</td>
+            <td>Their team, with each case manager's workload</td>
+            <td>The whole department, team by team</td>
+          </tr>
+          <tr>
+            <th scope="row">Reports to</th>
+            <td>Their team's supervisor</td>
+            <td>The director</td>
+            <td>Outside this demo</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

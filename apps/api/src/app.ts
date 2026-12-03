@@ -13,6 +13,8 @@ import {
   CaseQueuePage,
   CaseQueueQuery,
   DashboardSummary,
+  Organization,
+  StaffMember,
   TaskCreate,
   TaskPage,
   TaskPatch,
@@ -88,6 +90,7 @@ export async function buildApp(opts: AppOptions) {
     if (
       !req.url.startsWith('/api/') ||
       req.url.startsWith('/api/users') ||
+      req.url.startsWith('/api/organization') ||
       req.url.startsWith('/api/health') ||
       req.url.startsWith('/api/context')
     )
@@ -173,7 +176,8 @@ export async function buildApp(opts: AppOptions) {
     }),
   );
 
-  app.get('/api/users', { schema: { response: { 200: Type.Array(User) } } }, async () => repo.listUsers());
+  app.get('/api/users', { schema: { response: { 200: Type.Array(StaffMember) } } }, async () => repo.listUsers());
+  app.get('/api/organization', { schema: { response: { 200: Organization } } }, async () => repo.getOrganization());
   app.get('/api/me', { schema: { response: { 200: User, ...errors(401) } } }, async (req) => req.user);
 
   app.get(

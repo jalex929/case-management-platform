@@ -35,6 +35,8 @@ import { TasksApi } from '../data-access';
 export interface TaskDialogData {
   caseId: string;
   memberName: string;
+  /** The case's team: tasks go to its case managers or its supervisor. */
+  teamId?: string;
 }
 
 export function openTaskDialog(dialog: MatDialog, data: TaskDialogData) {
@@ -97,7 +99,11 @@ export class TaskDialog {
 
   protected readonly quickDates = computed(() => quickDueDates(this.session.today()));
   protected readonly assignees = computed(() =>
-    this.session.users().filter((u) => u.role !== 'administrator'),
+    this.session
+      .users()
+      .filter(
+        (u) => u.role !== 'administrator' && (!this.data.teamId || u.teamId === this.data.teamId),
+      ),
   );
 
   protected readonly form = new FormGroup({

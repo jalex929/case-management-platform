@@ -103,18 +103,109 @@ const TASK_TITLES = [
   'Verify preferred contact method',
 ];
 
-export const USERS = [
-  { id: 'USR-cm-alvarez', displayName: 'Dana Alvarez', role: 'case_manager' },
-  { id: 'USR-cm-okafor', displayName: 'Chris Okafor', role: 'case_manager' },
-  { id: 'USR-cm-lindqvist', displayName: 'Sam Lindqvist', role: 'case_manager' },
-  { id: 'USR-cm-moreau', displayName: 'Robin Moreau', role: 'case_manager' },
-  { id: 'USR-cm-tanaka', displayName: 'Alex Tanaka', role: 'case_manager' },
-  { id: 'USR-sup-reyes', displayName: 'Pat Reyes', role: 'supervisor' },
-  { id: 'USR-adm-novak', displayName: 'Jess Novak', role: 'administrator' },
+/** The department: a director, and two teams that each serve a different group of members. */
+export const ORGANIZATION = { name: 'Care Management department', directorId: 'USR-adm-novak' } as const;
+
+export const TEAMS = [
+  {
+    id: 'TEAM-community',
+    name: 'Community Support',
+    focus: 'Members living at home who need help coordinating services and appointments.',
+    supervisorId: 'USR-sup-reyes',
+    caseloadTarget: 30,
+  },
+  {
+    id: 'TEAM-transitions',
+    name: 'Care Transitions',
+    focus: 'Members moving between care settings, such as returning home after a hospital stay.',
+    supervisorId: 'USR-sup-hargrove',
+    caseloadTarget: 25,
+  },
 ] as const;
 
+type SeedUser = {
+  id: string;
+  displayName: string;
+  role: 'case_manager' | 'supervisor' | 'administrator';
+  title: string;
+  teamId: string | null;
+};
+
+export const USERS: readonly SeedUser[] = [
+  {
+    id: 'USR-cm-alvarez',
+    displayName: 'Dana Alvarez',
+    role: 'case_manager',
+    title: 'Case Manager',
+    teamId: 'TEAM-community',
+  },
+  {
+    id: 'USR-cm-okafor',
+    displayName: 'Chris Okafor',
+    role: 'case_manager',
+    title: 'Senior Case Manager',
+    teamId: 'TEAM-community',
+  },
+  {
+    id: 'USR-cm-lindqvist',
+    displayName: 'Sam Lindqvist',
+    role: 'case_manager',
+    title: 'Case Manager',
+    teamId: 'TEAM-community',
+  },
+  {
+    id: 'USR-cm-ferreira',
+    displayName: 'Jamie Ferreira',
+    role: 'case_manager',
+    title: 'Case Manager',
+    teamId: 'TEAM-community',
+  },
+  {
+    id: 'USR-cm-moreau',
+    displayName: 'Robin Moreau',
+    role: 'case_manager',
+    title: 'Senior Case Manager',
+    teamId: 'TEAM-transitions',
+  },
+  {
+    id: 'USR-cm-tanaka',
+    displayName: 'Alex Tanaka',
+    role: 'case_manager',
+    title: 'Associate Case Manager',
+    teamId: 'TEAM-transitions',
+  },
+  {
+    id: 'USR-cm-brennan',
+    displayName: 'Kai Brennan',
+    role: 'case_manager',
+    title: 'Case Manager',
+    teamId: 'TEAM-transitions',
+  },
+  {
+    id: 'USR-sup-reyes',
+    displayName: 'Pat Reyes',
+    role: 'supervisor',
+    title: 'Case Management Supervisor',
+    teamId: 'TEAM-community',
+  },
+  {
+    id: 'USR-sup-hargrove',
+    displayName: 'Lee Hargrove',
+    role: 'supervisor',
+    title: 'Case Management Supervisor',
+    teamId: 'TEAM-transitions',
+  },
+  {
+    id: 'USR-adm-novak',
+    displayName: 'Jess Novak',
+    role: 'administrator',
+    title: 'Director of Care Management',
+    teamId: null,
+  },
+];
+
 export const DEFAULT_USER_ID = 'USR-cm-alvarez';
-export const CASE_COUNT = 160;
+export const CASE_COUNT = 210;
 
 /** Fill an empty database. `now` anchors every generated date (ADR 0005). */
 export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }) {
@@ -123,14 +214,21 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
   const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
   const at = (date: DateOnly, hour: number, minute = 0) =>
     `${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00.000Z`;
-  const caseManagers = USERS.filter((u) => u.role === 'case_manager');
+  const teams = TEAMS.map((t) => ({
+    ...t,
+    caseManagers: USERS.filter((u) => u.role === 'case_manager' && u.teamId === t.id),
+  }));
+  const staffCount = USERS.filter((u) => u.role === 'case_manager').length;
 
-  const insUser = db.prepare('INSERT INTO users(id, display_name, role) VALUES (?, ?, ?)');
+  const insTeam = db.prepare(
+    'INSERT INTO teams(id, name, focus, supervisor_id, caseload_target) VALUES (?, ?, ?, ?, ?)',
+  );
+  const insUser = db.prepare('INSERT INTO users(id, display_name, role, title, team_id) VALUES (?, ?, ?, ?, ?)');
   const insMember = db.prepare(
     'INSERT INTO members(id, first_name, last_name, preferred_name, preferred_contact_method, date_of_birth, created_at) VALUES (?,?,?,?,?,?,?)',
   );
   const insCase = db.prepare(
-    'INSERT INTO cases(id, member_id, assigned_user_id, status, priority, summary, opened_at, updated_at, version) VALUES (?,?,?,?,?,?,?,?,1)',
+    'INSERT INTO cases(id, member_id, team_id, assigned_user_id, status, priority, summary, opened_at, updated_at, version) VALUES (?,?,?,?,?,?,?,?,?,1)',
   );
   const insTask = db.prepare(
     `INSERT INTO tasks(id, case_id, assigned_user_id, created_by, title, description, status, priority, due_date, completed_at, created_at, updated_at, version)
@@ -150,7 +248,8 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
   ) => insEvent.run(nextId(db, 'event', 'EVT-', 7), caseId, type, actor, when, kind, id, summary);
 
   db.transaction(() => {
-    for (const u of USERS) insUser.run(u.id, u.displayName, u.role);
+    for (const t of TEAMS) insTeam.run(t.id, t.name, t.focus, t.supervisorId, t.caseloadTarget);
+    for (const u of USERS) insUser.run(u.id, u.displayName, u.role, u.title, u.teamId);
 
     for (let i = 0; i < CASE_COUNT; i++) {
       const memberId = nextId(db, 'member', 'MBR-', 5);
@@ -171,12 +270,14 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
 
       const r = rand();
       const status = r < 0.35 ? 'open' : r < 0.75 ? 'in_progress' : r < 0.85 ? 'on_hold' : 'closed';
-      const assignee = rand() < 0.05 ? null : pick(caseManagers).id;
+      // Teams get cases in proportion to their size; about 1 in 20 is waiting for a case manager.
+      const team = rand() < teams[0]!.caseManagers.length / staffCount ? teams[0]! : teams[1]!;
+      const assignee = rand() < 0.05 && status !== 'closed' ? null : pick(team.caseManagers).id;
       const p = rand();
       const priority = p < 0.2 ? 'high' : p < 0.8 ? 'normal' : 'low';
-      const opener = assignee ?? 'USR-sup-reyes';
-      insCase.run(caseId, memberId, assignee, status, priority, pick(SUMMARIES), opened, opened);
-      event(caseId, 'case_opened', 'USR-sup-reyes', opened, 'case', caseId, `Case opened for ${first} ${last}`);
+      const opener = assignee ?? team.supervisorId;
+      insCase.run(caseId, memberId, team.id, assignee, status, priority, pick(SUMMARIES), opened, opened);
+      event(caseId, 'case_opened', team.supervisorId, opened, 'case', caseId, `Case opened for ${first} ${last}`);
 
       // Edge cases on purpose: some active cases have no tasks (empty states).
       const taskCount = status === 'closed' ? int(1, 3) : rand() < 0.12 ? 0 : int(1, 5);
@@ -199,7 +300,7 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
           const s = rand();
           tStatus = s < 0.6 ? 'open' : s < 0.9 ? 'in_progress' : s < 0.97 ? 'completed' : 'cancelled';
         }
-        const owner = assignee ?? pick(caseManagers).id;
+        const owner = assignee ?? team.supervisorId;
         const completedAt =
           tStatus === 'completed' ? at(due < opts.today ? due : addDays(opts.today, -1), int(15, 22)) : null;
         const completedSafe = completedAt && completedAt < created ? created : completedAt;
@@ -221,6 +322,29 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
         event(caseId, 'task_created', opener, created, 'task', taskId, `Task created: ${title}`);
         if (completedSafe)
           event(caseId, 'task_completed', owner, completedSafe, 'task', taskId, `Task completed: ${title}`);
+      }
+
+      // Supervisors hold a case review on some active cases, so they have work of their own.
+      if (assignee && status !== 'closed' && rand() < 0.08) {
+        const taskId = nextId(db, 'task', 'TSK-', 6);
+        const cm = USERS.find((u) => u.id === assignee)!;
+        const title = `Case review with ${cm.displayName.split(' ')[0]}`;
+        const created = at(addDays(opts.today, -int(1, 10)), int(14, 20));
+        insTask.run(
+          taskId,
+          caseId,
+          team.supervisorId,
+          team.supervisorId,
+          title,
+          '',
+          'open',
+          'normal',
+          addDays(opts.today, int(0, 10)),
+          null,
+          created,
+          created,
+        );
+        event(caseId, 'task_created', team.supervisorId, created, 'task', taskId, `Task created: ${title}`);
       }
     }
   })();

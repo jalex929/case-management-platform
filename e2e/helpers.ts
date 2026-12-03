@@ -5,11 +5,13 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export const FIXTURES = {
   user: 'Dana Alvarez',
   /** Dana's in-progress case with no open tasks: next follow-up starts as "None scheduled". */
-  emptyCase: { id: 'CASE-00008', member: 'Beatrix Brookby' },
-  /** Dana's case with an overdue and a due-today task, plus an open "Mail appointment reminder letter". */
-  busyCase: { id: 'CASE-00145', member: 'Yusuf Mossdale' },
-  /** Chris Okafor's case: Dana can view it but not change it. */
-  otherCase: { id: 'CASE-00009', member: 'Mo Amberwick', owner: 'Chris Okafor' },
+  emptyCase: { id: 'CASE-00068', member: 'Nadia Brightworth' },
+  /** Dana's case with an overdue and a due-today task, including an open "Call member to confirm appointment". */
+  busyCase: { id: 'CASE-00053', member: 'Mateo Hollowdale', openTask: 'Call member to confirm appointment' },
+  /** Chris Okafor's case (Community Support): Dana can view it but not change it; Pat Reyes can. */
+  otherCase: { id: 'CASE-00010', member: 'Avery Quillridge', owner: 'Chris Okafor' },
+  /** A Care Transitions case: outside Pat Reyes's team. */
+  otherTeamCase: { id: 'CASE-00003', member: 'Priya Cobblestone' },
 } as const;
 
 /** Press Tab until `target` has focus: proves it is reachable by keyboard, in order. */

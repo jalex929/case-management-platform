@@ -83,13 +83,28 @@ export class CaseQueuePage {
   ];
   protected readonly statusOptions = Object.entries(LABELS.caseStatus);
   protected readonly priorityOptions = Object.entries(LABELS.priority);
-  protected readonly caseManagers = computed(() =>
-    this.session.users().filter((u) => u.role === 'case_manager'),
+  /** Case managers grouped by team, for the "Assigned to" menu. */
+  protected readonly teamGroups = computed(() =>
+    this.session.teams().map((team) => ({
+      team,
+      users: this.session
+        .users()
+        .filter(
+          (u) =>
+            u.role === 'case_manager' && u.teamId === team.id && u.id !== this.session.userId(),
+        ),
+    })),
   );
+
+  /** Where each role starts: a case manager on their cases, a supervisor on their team, the director on everything. */
+  protected readonly defaultAssignee = computed(() => {
+    const role = this.session.user()?.role;
+    return role === 'administrator' ? 'all' : role === 'supervisor' ? 'team' : 'me';
+  });
 
   private readonly params = toSignal(this.route.queryParams, { initialValue: {} as Params });
 
-  /** URL -> filters. No assignee in the URL means "my cases". */
+  /** URL -> filters. No assignee in the URL means the role's default (see defaultAssignee). */
   protected readonly filters = computed<
     Required<Pick<CaseQueueFilters, 'page' | 'pageSize' | 'sort'>> & CaseQueueFilters
   >(() => {
@@ -99,7 +114,7 @@ export class CaseQueuePage {
       q: str('q'),
       status: str('status'),
       priority: str('priority'),
-      assignee: str('assignee') ?? 'me',
+      assignee: str('assignee') ?? this.defaultAssignee(),
       overdue: p['overdue'] === 'true' || undefined,
       needsAttention: p['needsAttention'] === 'true' || undefined,
       sort: (str('sort') as CaseSort) ?? 'nextFollowUp',
@@ -116,9 +131,7 @@ export class CaseQueuePage {
         u: this.session.userId(),
       })),
     ).pipe(
-      switchMap(({ f }) =>
-        toLoad(this.api.list({ ...f, assignee: f.assignee === 'all' ? undefined : f.assignee })),
-      ),
+      switchMap(({ f }) => toLoad(this.api.list({ ...f, ...assigneeToApi(f.assignee) }))),
       keepPrevious(),
     ),
     { initialValue: LOADING },
@@ -137,7 +150,7 @@ export class CaseQueuePage {
       f.priority ||
       f.overdue ||
       f.needsAttention ||
-      f.assignee !== 'me'
+      f.assignee !== this.defaultAssignee()
     );
   });
 
@@ -215,4 +228,15 @@ export class CaseQueuePage {
   protected retry() {
     this.session.dataChanged();
   }
+}
+
+/**
+ * The menu's values, as API filters: 'me', 'team' (my team), 'team:<id>', 'all', 'unassigned' or a
+ * user id.
+ */
+function assigneeToApi(value: string | undefined): { assignee?: string; team?: string } {
+  if (!value || value === 'all') return { assignee: undefined };
+  if (value === 'team') return { assignee: undefined, team: 'mine' };
+  if (value.startsWith('team:')) return { assignee: undefined, team: value.slice(5) };
+  return { assignee: value };
 }

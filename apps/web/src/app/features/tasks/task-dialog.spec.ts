@@ -31,7 +31,13 @@ describe('TaskDialog', () => {
     const session = TestBed.inject(DemoSession);
     session.today.set('2026-12-02');
     session.users.set([
-      { id: 'USR-cm-alvarez', displayName: 'Dana Alvarez', role: 'case_manager' },
+      {
+        id: 'USR-cm-alvarez',
+        displayName: 'Dana Alvarez',
+        role: 'case_manager',
+        title: 'Case Manager',
+        teamId: 'TEAM-community',
+      },
     ]);
     session.userId.set('USR-cm-alvarez');
     http = TestBed.inject(HttpTestingController);

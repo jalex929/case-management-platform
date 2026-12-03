@@ -40,4 +40,19 @@ test.describe('@screens', () => {
     await settled(page);
     await page.screenshot({ path: `${DIR}/09-view-only.png`, fullPage: true });
   });
+
+  for (const [name, userId, url] of [
+    ['10-supervisor-dashboard', 'USR-sup-reyes', '/dashboard'],
+    ['11-director-dashboard', 'USR-adm-novak', '/dashboard'],
+    ['12-team', 'USR-cm-alvarez', '/team'],
+  ] as const) {
+    test(name, async ({ page }) => {
+      await page.goto('/settings');
+      await page.evaluate((id) => localStorage.setItem('cmp.demoUserId', id), userId);
+      await page.goto(url);
+      await settled(page);
+      await page.screenshot({ path: `${DIR}/${name}.png`, fullPage: true });
+      await page.evaluate(() => localStorage.removeItem('cmp.demoUserId'));
+    });
+  }
 });

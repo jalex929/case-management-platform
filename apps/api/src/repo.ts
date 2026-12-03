@@ -15,7 +15,9 @@ import {
   type CaseQueueRow,
   type CaseSort,
   type CaseStatus,
+  type DashboardScope,
   type DateOnly,
+  type Organization,
   type Priority,
   type Role,
   type TaskCreate,
@@ -23,7 +25,11 @@ import {
   type TaskQuery,
   type TaskStatus,
   type TaskWithMember,
+  type StaffMember,
+  type Team,
+  type TeamSummary,
   type User,
+  type WorkloadRow,
   LABELS,
 } from 'contracts';
 import { nextId, type Db } from './db.ts';
@@ -40,13 +46,14 @@ WITH t AS (
   FROM tasks GROUP BY case_id
 ),
 a AS (SELECT case_id, MAX(occurred_at) AS last_activity FROM activity_events GROUP BY case_id)
-SELECT c.id, c.member_id, c.assigned_user_id, c.status, c.priority, c.summary, c.opened_at, c.updated_at, c.version,
+SELECT c.id, c.member_id, c.team_id, tm.name AS team_name, c.assigned_user_id, c.status, c.priority, c.summary, c.opened_at, c.updated_at, c.version,
   m.first_name, m.last_name, m.preferred_name, m.preferred_contact_method, m.date_of_birth, m.created_at AS member_created_at,
   u.display_name AS assignee_name, u.role AS assignee_role,
   COALESCE(t.open_count, 0) AS open_count, COALESCE(t.overdue_count, 0) AS overdue_count, t.next_follow_up,
   COALESCE(a.last_activity, c.opened_at) AS last_activity
 FROM cases c
 JOIN members m ON m.id = c.member_id
+JOIN teams tm ON tm.id = c.team_id
 LEFT JOIN users u ON u.id = c.assigned_user_id
 LEFT JOIN t ON t.case_id = c.id
 LEFT JOIN a ON a.case_id = c.id`;
@@ -54,6 +61,8 @@ LEFT JOIN a ON a.case_id = c.id`;
 interface CaseSqlRow {
   id: string;
   member_id: string;
+  team_id: string;
+  team_name: string;
   assigned_user_id: string | null;
   status: CaseStatus;
   priority: Priority;
@@ -120,6 +129,7 @@ function toCaseDetail(r: CaseSqlRow): CaseDetail {
       createdAt: r.member_created_at,
     },
     assignee: assigneeOf(r),
+    team: { id: r.team_id, name: r.team_name },
     status: r.status,
     priority: r.priority,
     summary: r.summary,
@@ -154,11 +164,40 @@ export function createRepo(db: Db) {
     return userById.get(id) as User | undefined;
   }
 
-  function listUsers(): User[] {
+  /** Everyone in the department, director first, then supervisors, then case managers. */
+  function listUsers(): StaffMember[] {
     return db
-      .prepare('SELECT id, display_name AS displayName, role FROM users ORDER BY role, display_name')
-      .all() as User[];
+      .prepare(
+        `SELECT id, display_name AS displayName, role, title, team_id AS teamId FROM users
+         ORDER BY CASE role WHEN 'administrator' THEN 0 WHEN 'supervisor' THEN 1 ELSE 2 END, display_name`,
+      )
+      .all() as StaffMember[];
   }
+
+  function listTeams(): Team[] {
+    return db
+      .prepare(
+        'SELECT id, name, focus, supervisor_id AS supervisorId, caseload_target AS caseloadTarget FROM teams ORDER BY id',
+      )
+      .all() as Team[];
+  }
+
+  function getOrganization(): Organization {
+    const director = db.prepare(`SELECT id FROM users WHERE role = 'administrator' ORDER BY id LIMIT 1`).get() as
+      { id: string } | undefined;
+    return { name: 'Care Management department', directorId: director?.id ?? '', teams: listTeams() };
+  }
+
+  /** The team a user belongs to (null for the director). */
+  function teamOf(userId: string): string | null {
+    return (
+      (db.prepare('SELECT team_id FROM users WHERE id = ?').get(userId) as { team_id: string | null } | undefined)
+        ?.team_id ?? null
+    );
+  }
+
+  /** 'mine' means the signed-in user's team; a user without a team matches no cases. */
+  const resolveTeam = (team: string, me: User) => (team === 'mine' ? (teamOf(me.id) ?? '__none__') : team);
 
   function caseRow(id: string, today: DateOnly): CaseSqlRow | undefined {
     return db.prepare(`SELECT * FROM (${CASE_BASE}) WHERE id = @id`).get({ today, id }) as CaseSqlRow | undefined;
@@ -181,6 +220,10 @@ export function createRepo(db: Db) {
     else if (q.assignee) {
       where.push('assigned_user_id = @assignee');
       params['assignee'] = q.assignee === 'me' ? me.id : q.assignee;
+    }
+    if (q.team) {
+      where.push('team_id = @team');
+      params['team'] = resolveTeam(q.team, me);
     }
     if (q.overdue) where.push('overdue_count > 0');
     // Mirrors attentionReasons(): today the only rule is "has an overdue task".
@@ -257,6 +300,10 @@ export function createRepo(db: Db) {
       where.push('t.case_id = @caseId');
       params['caseId'] = q.caseId;
     }
+    if (q.team) {
+      where.push('c.team_id = @team');
+      params['team'] = resolveTeam(q.team, me);
+    }
     if (q.assignee) {
       where.push('t.assigned_user_id = @assignee');
       params['assignee'] = q.assignee === 'me' ? me.id : q.assignee;
@@ -284,19 +331,24 @@ export function createRepo(db: Db) {
   function assertCanWriteCase(me: User, caseId: string, today: DateOnly) {
     const c = caseRow(caseId, today);
     if (!c) throw notFound(`Case ${caseId}`);
-    if (me.role === 'supervisor') return c;
+    if (me.role === 'supervisor' && c.team_id === teamOf(me.id)) return c;
     if (me.role === 'case_manager' && c.assigned_user_id === me.id) return c;
     throw forbidden(
       me.role === 'administrator'
         ? 'Administrators cannot change case work in this demo.'
-        : 'Only the assigned case manager or a supervisor can change work on this case.',
+        : me.role === 'supervisor'
+          ? `This case belongs to the ${c.team_name} team. Only its supervisor can change it.`
+          : 'Only the assigned case manager or their supervisor can change work on this case.',
     );
   }
 
-  function assertAssignable(userId: string): User {
+  /** Tasks go to someone on the case's team: one of its case managers or its supervisor. */
+  function assertAssignable(userId: string, caseTeamId: string): User {
     const u = getUser(userId);
     if (!u || u.role === 'administrator')
       throw invalid('Choose a case manager or supervisor.', { assignedUserId: 'Not assignable' });
+    if (teamOf(u.id) !== caseTeamId)
+      throw invalid(`${u.displayName} isn't on this case's team.`, { assignedUserId: 'Choose someone on the team' });
     return u;
   }
 
@@ -317,7 +369,7 @@ export function createRepo(db: Db) {
     return db.transaction(() => {
       const c = assertCanWriteCase(me, input.caseId, today);
       if (c.status === 'closed') throw invalid('This case is closed. Reopen it before adding tasks.');
-      const assignee = assertAssignable(input.assignedUserId ?? me.id);
+      const assignee = assertAssignable(input.assignedUserId ?? me.id, c.team_id);
       const id = nextId(db, 'task', 'TSK-', 6);
       const title = input.title.trim();
       if (!title) throw invalid('Enter a task title.', { title: 'Required' });
@@ -344,7 +396,7 @@ export function createRepo(db: Db) {
   function updateTask(id: string, patch: TaskPatch, me: User, now: string, today: DateOnly): TaskWithMember {
     return db.transaction(() => {
       const before = getTask(id, today);
-      assertCanWriteCase(me, before.caseId, today);
+      const c = assertCanWriteCase(me, before.caseId, today);
       if (patch.version !== before.version) throw conflict(before);
 
       const changes: string[] = [];
@@ -368,7 +420,7 @@ export function createRepo(db: Db) {
         changes.push(`due date to ${patch.dueDate ?? 'none'}`);
       }
       if (patch.assignedUserId !== undefined && patch.assignedUserId !== before.assignee.id) {
-        const u = assertAssignable(patch.assignedUserId);
+        const u = assertAssignable(patch.assignedUserId, c.team_id);
         next.assignee = u;
         changes.push(`assignee to ${u.displayName}`);
       }
@@ -419,7 +471,7 @@ export function createRepo(db: Db) {
   }
 
   // ---------- activity ----------
-  function listActivity(opts: { caseId?: string; assignee?: string; page: number; pageSize: number }) {
+  function listActivity(opts: { caseId?: string; assignee?: string; team?: string; page: number; pageSize: number }) {
     const where: string[] = [];
     const params: Record<string, unknown> = {};
     if (opts.caseId) {
@@ -429,6 +481,10 @@ export function createRepo(db: Db) {
     if (opts.assignee) {
       where.push('c.assigned_user_id = @assignee');
       params['assignee'] = opts.assignee;
+    }
+    if (opts.team) {
+      where.push('c.team_id = @team');
+      params['team'] = opts.team;
     }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const from = `FROM activity_events e JOIN users u ON u.id = e.actor_id JOIN cases c ON c.id = e.case_id JOIN members m ON m.id = c.member_id ${whereSql}`;
@@ -466,39 +522,108 @@ export function createRepo(db: Db) {
   }
 
   // ---------- dashboard ----------
+  /**
+   * One dashboard, scoped by role: a case manager sees their own caseload, a supervisor their team,
+   * the director the whole department. Same metrics, so the numbers roll up and can be compared.
+   */
   function dashboard(me: User, now: string, today: DateOnly) {
-    const mine = listCases({ assignee: me.id, pageSize: 100_000 }, me, today).items.filter(
+    const teams = listTeams();
+    const myTeamId = teamOf(me.id);
+    const scope: DashboardScope =
+      me.role === 'administrator' ? 'organization' : me.role === 'supervisor' ? 'team' : 'mine';
+    const scopeTeam = scope === 'team' ? (myTeamId ?? '__none__') : undefined;
+    const caseFilter = scope === 'mine' ? { assignee: me.id } : scopeTeam ? { team: scopeTeam } : {};
+    const taskFilter = scope === 'mine' ? { assignee: me.id } : scopeTeam ? { team: scopeTeam } : {};
+
+    const active = listCases({ ...caseFilter, pageSize: 100_000 }, me, today).items.filter(
       (c) => c.status !== 'closed',
     );
-    const overdue = listTasks({ assignee: me.id, overdue: true, pageSize: 1 }, me, today).total;
-    const upcoming = listTasks({ assignee: me.id, upcoming: true, pageSize: 8 }, me, today);
-    const priorityWork = mine
+    const overdue = listTasks({ ...taskFilter, overdue: true, pageSize: 1 }, me, today).total;
+    const upcoming = listTasks({ ...taskFilter, upcoming: true, pageSize: 8 }, me, today);
+    const priorityWork = active
       .filter((c) => c.attention.length)
       .sort(
         (a, b) => b.overdueTaskCount - a.overdueTaskCount || (a.nextFollowUp ?? '').localeCompare(b.nextFollowUp ?? ''),
       )
       .slice(0, 8)
       .flatMap((c) =>
-        c.attention.map((reason) => ({ caseId: c.caseId, memberDisplayName: c.member.displayName, reason })),
+        c.attention.map((reason) => ({
+          caseId: c.caseId,
+          memberDisplayName: c.member.displayName,
+          assigneeName: c.assignee?.displayName ?? null,
+          reason,
+        })),
       );
+
+    const staff = listUsers().filter(
+      (u) => u.role === 'case_manager' && (scope === 'organization' || (scope === 'team' && u.teamId === myTeamId)),
+    );
+    const workload: WorkloadRow[] = staff.map((u) => {
+      const theirs = active.filter((c) => c.assignee?.id === u.id);
+      return {
+        user: { id: u.id, displayName: u.displayName, role: u.role },
+        teamId: u.teamId ?? '',
+        activeCases: theirs.length,
+        needsAttention: theirs.filter((c) => c.attention.length).length,
+        overdueTasks: listTasks({ assignee: u.id, overdue: true, pageSize: 1 }, me, today).total,
+        caseloadTarget: teams.find((t) => t.id === u.teamId)?.caseloadTarget ?? 0,
+      };
+    });
+
+    const teamSummaries: TeamSummary[] =
+      scope !== 'organization'
+        ? []
+        : teams.map((t) => {
+            const theirs = listCases({ team: t.id, pageSize: 100_000 }, me, today).items.filter(
+              (c) => c.status !== 'closed',
+            );
+            const supervisor = getUser(t.supervisorId);
+            return {
+              team: t,
+              supervisor: supervisor ?? { id: t.supervisorId, displayName: '', role: 'supervisor' },
+              caseManagers: staff.filter((u) => u.teamId === t.id).length,
+              activeCases: theirs.length,
+              needsAttention: theirs.filter((c) => c.attention.length).length,
+              overdueTasks: listTasks({ team: t.id, overdue: true, pageSize: 1 }, me, today).total,
+              unassignedCases: theirs.filter((c) => !c.assignee).length,
+            };
+          });
+
+    const teamName = teams.find((t) => t.id === myTeamId)?.name;
     return {
       asOf: now,
       today,
+      scope,
+      scopeLabel:
+        scope === 'organization'
+          ? 'Care Management department'
+          : scope === 'team'
+            ? `${teamName} team`
+            : 'Your caseload',
       metrics: {
-        activeCases: mine.length,
-        needsAttention: mine.filter((c) => c.attention.length).length,
+        activeCases: active.length,
+        needsAttention: active.filter((c) => c.attention.length).length,
         overdueTasks: overdue,
         upcomingFollowUps: upcoming.total,
+        unassignedCases: active.filter((c) => !c.assignee).length,
       },
       priorityWork,
       upcomingTasks: upcoming.items,
-      recentActivity: listActivity({ assignee: me.id, page: 1, pageSize: 8 }).items,
+      recentActivity: listActivity({
+        ...(scope === 'mine' ? { assignee: me.id } : scopeTeam ? { team: scopeTeam } : {}),
+        page: 1,
+        pageSize: 8,
+      }).items,
+      workload,
+      teams: teamSummaries,
     };
   }
 
   return {
     getUser,
     listUsers,
+    listTeams,
+    getOrganization,
     getCase,
     listCases,
     getTask,
