@@ -15,7 +15,7 @@ Each entry records the date, the decision and who made it:
   - Angular and Material 22.3, which require TypeScript 6.0.x and Node `^22.22.3 || ^24.15.0`
   - Fastify 5.12
   - Playwright 1.65
-- **build default:** The job-positioning notes and deck YAML from the brief are kept out of this repo, because the repo may become public. They belong in deck-builder.
+- **build default:** Personal notes in the brief that aren't about the product are kept out of this repo, because the repo may become public.
 
 ## 2026-12-02: Milestone 1 build
 
@@ -27,3 +27,16 @@ Each entry records the date, the decision and who made it:
 - **build default**: E2E runs its own API on port 3100 with `FIXED_NOW` and a fresh database file so results are repeatable.
 - **build default**: the member workspace keeps one h1 that changes from "Loading case" to the member name; focus waits for the real name before moving.
 - **build default**: pressing Enter in the queue search goes through the same debounced stream as typing, so a stale search cannot fire after a case is opened.
+
+## 2026-12-02: Direction and launch (session with Jay)
+
+- **Jay's:** The project is an engineering demo: people should see Angular in action, the code and the write-up. It is not a product. It does not depend on the modular-programming repo.
+- **Jay's:** Target: done tomorrow (2026-12-03), which means four things. A polished staff side on the live API, a live demo, a public repo with docs that justify the choices, and the case study live. All go public together.
+- **Jay's:** Host on DigitalOcean App Platform (always on, about $5/month) at `cases.jayfox.design`. Not a free tier that sleeps, and not the FoxCS droplet (it holds student data). ADR 0007.
+- **Jay's:** One shared data set for every visitor, reset every hour, with an on-screen note. Private per-visitor sandboxes are dropped.
+- **proposed, approved:** The demo asks search engines not to index it (`X-Robots-Tag` on every response, robots meta in `index.html`). The case study is the page to find; synthetic member names stay out of search results.
+- **proposed, approved:** ADRs 0001-0006 from `docs/plan.md` section 8 are accepted and written up in `docs/adr/`.
+- **proposed, approved:** The README says how AI was used (built with Claude Code; Jay made the product and design decisions; every change verified by tests, lint, type check and the keyboard-only E2E run).
+- **Jay's:** After the launch, in order: a "Viewing as" role switch in the header (once Jay knows his credits), a member view as a fourth role, then notes and activity. The member portal stays a concept until then. Not yet ordered: an AI activity summary (would need a hard spending cap) and milestones 3 to 5.
+- **build default:** The API serves the built web app when `STATIC_DIR` is set (`@fastify/static`, added for one service on one origin). The Dockerfile runs it; `.do/app.yaml` describes the App Platform service. Docker isn't installed on Jay's machine, so the image is first tested by DigitalOcean's build.
+- **build default:** The reset deletes and reseeds inside one transaction, so a request sees the old data or the new, never half. Ids restart with the fresh seed.

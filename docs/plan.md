@@ -155,12 +155,12 @@ Each component gets a short doc in `docs/components/` covering what the brief li
 5. **A demo clock injected into the API.** Overdue logic and E2E tests are deterministic, and the cost is one indirection.
 6. **Zoneless Angular.** Current default, with less magic and a cleaner OnPush story. A few older Material/CDK patterns may need explicit signals.
 
-These become ADRs 0001-0006 once Jay approves them.
+Jay approved these on 2026-12-02. They are ADRs 0001-0006 in [docs/adr](adr/README.md).
 
 ## 9. Questions to resolve before building
 
 1. **Working name: decided.** "Case Management Platform" (Jay, 2026-12-02). "CareFlow" was dropped because it is a real NHS EPR product by System C.
-2. **Install Node 24 LTS on this machine?** Angular 22 refuses Node 22.12. Options: install Node 24 LTS (via winget), or install nvm-windows to keep both.
-3. **GitHub visibility.** Public repos get free GitHub Actions minutes (you keep running out on private ones) and reviewers can read the code. Private until it's polished costs minutes on every push. Recommendation: private while scaffolding, then public before the first CI-heavy milestone.
-4. **Timeline.** Is there an interview date? It decides whether Milestone 1 is the target or the full MVP.
-5. **Where it lives online** (can wait until Milestone 5). Angular static hosting is easy; the Fastify + SQLite API needs a small server (e.g. Render or Fly.io). Or, for the demo only, a read-reset nightly instance.
+2. **Node 24: decided.** It runs from a user-level install (see DECISIONS.md).
+3. **GitHub visibility: decided.** Public at launch, after a secrets check (Jay, 2026-12-02).
+4. **Timeline: decided.** Launch 2026-12-03 with Milestone 1 polished, a live demo, the docs and the case study (Jay, 2026-12-02).
+5. **Where it lives online: decided.** DigitalOcean App Platform at cases.jayfox.design (ADR 0007).

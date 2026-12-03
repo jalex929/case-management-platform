@@ -1,0 +1,12 @@
+.git
+node_modules
+**/node_modules
+**/dist
+.angular
+apps/api/data
+test-results
+playwright-report
+coverage
+*.db
+.env
+.env.*

@@ -1,0 +1,19 @@
+# DigitalOcean App Platform spec (DECISIONS.md 2026-12-02): one always-on service, about $5/month.
+# Data lives in the container and resets hourly, so no database or volume is needed.
+name: case-management-platform
+region: nyc
+services:
+  - name: web
+    github:
+      repo: jalex929/case-management-platform
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    health_check:
+      http_path: /api/health
+domains:
+  - domain: cases.jayfox.design
+    type: PRIMARY
