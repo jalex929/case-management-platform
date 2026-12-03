@@ -22,6 +22,13 @@ import { DatePipe } from '../../shared/dates';
         managers, a supervisor and an administrator. The API still checks permissions on every
         change, the way a real backend must.
       </p>
+      @if (session.demoReset(); as reset) {
+        <p>
+          <strong>This is a shared demo.</strong> Everyone visiting works with the same synthetic
+          data, so you may see changes other visitors made. The data resets to a fresh copy every
+          {{ reset.resetEveryMinutes === 60 ? 'hour' : reset.resetEveryMinutes + ' minutes' }}.
+        </p>
+      }
       <p>
         “Needs attention” and priority flags come from simple, named operational rules (for example,
         “has an overdue task”). They are reminders, not clinical risk predictions. Care decisions

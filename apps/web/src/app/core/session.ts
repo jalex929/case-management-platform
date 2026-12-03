@@ -20,6 +20,8 @@ export class DemoSession {
   readonly userId = signal<string>(readStoredUser());
   readonly today = signal<string>(new Date().toISOString().slice(0, 10));
   readonly timeZone = signal<string>('America/Chicago');
+  /** Set when this is the shared public demo, whose data resets on a schedule. */
+  readonly demoReset = signal<{ resetEveryMinutes: number; nextResetAt: string } | null>(null);
   readonly user = computed(() => this.users().find((u) => u.id === this.userId()) ?? null);
   /** Bumped whenever data changes, so open views know to refetch. */
   readonly dataVersion = signal(0);
@@ -28,11 +30,18 @@ export class DemoSession {
     try {
       const [users, ctx] = await Promise.all([
         firstValueFrom(this.api.get<User[]>('/users')),
-        firstValueFrom(this.api.get<{ today: string; timeZone: string }>('/context')),
+        firstValueFrom(
+          this.api.get<{
+            today: string;
+            timeZone: string;
+            demo?: { resetEveryMinutes: number; nextResetAt: string };
+          }>('/context'),
+        ),
       ]);
       this.users.set(users);
       this.today.set(ctx.today);
       this.timeZone.set(ctx.timeZone);
+      this.demoReset.set(ctx.demo ?? null);
       if (!users.some((u) => u.id === this.userId())) this.switchUser(DEFAULT_DEMO_USER);
     } catch {
       // The shell shows a connection error; individual pages offer Retry.

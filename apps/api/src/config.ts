@@ -13,3 +13,9 @@ export const HOST = process.env['HOST'] ?? '127.0.0.1';
 /** Set FIXED_NOW (ISO timestamp) to freeze the clock, e.g. for E2E runs and screenshots. */
 export const FIXED_NOW = process.env['FIXED_NOW'];
 export const CORS_ORIGIN = process.env['CORS_ORIGIN'] ?? 'http://localhost:4200';
+/** Shared public demo: reset the data every N minutes (DECISIONS 2026-12-02: 60 in production). Unset = never. */
+export const DEMO_RESET_MINUTES = process.env['DEMO_RESET_MINUTES']
+  ? Number(process.env['DEMO_RESET_MINUTES'])
+  : undefined;
+/** Production: serve the built web app from this folder (e.g. apps/web/dist/web/browser). */
+export const STATIC_DIR = process.env['STATIC_DIR'];

@@ -5,7 +5,14 @@
     <span class="brand-mark" aria-hidden="true">CM</span>
     <span>Case Management Platform</span>
   </a>
-  <span class="demo-tag">Demo · synthetic data</span>
+  <span class="demo-tag">
+    @if (session.demoReset(); as reset) {
+      Shared demo · synthetic data · resets
+      {{ reset.resetEveryMinutes === 60 ? 'hourly' : 'every ' + reset.resetEveryMinutes + ' min' }}
+    } @else {
+      Demo · synthetic data
+    }
+  </span>
 
   <div class="user-switch">
     <span id="demo-user-label" class="switch-label"

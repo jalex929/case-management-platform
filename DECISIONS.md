@@ -27,4 +27,3 @@ Each entry records the date, the decision and who made it:
 - **build default**: E2E runs its own API on port 3100 with `FIXED_NOW` and a fresh database file so results are repeatable.
 - **build default**: the member workspace keeps one h1 that changes from "Loading case" to the member name; focus waits for the real name before moving.
 - **build default**: pressing Enter in the queue search goes through the same debounced stream as typing, so a stale search cannot fire after a case is opened.
-

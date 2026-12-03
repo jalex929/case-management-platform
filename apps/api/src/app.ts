@@ -2,6 +2,7 @@
  * Fastify app factory. server.ts runs it; tests build it with an in-memory database and a fixed clock.
  */
 import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
 import swagger from '@fastify/swagger';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import ajvFormatsModule from 'ajv-formats';
@@ -23,6 +24,7 @@ import {
 import Fastify, { type FastifyError } from 'fastify';
 import { Type } from 'typebox';
 import { nowIso, today, type Clock } from './clock.ts';
+import { nextResetAt } from './demo.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { createRepo } from './repo.ts';
@@ -40,6 +42,10 @@ export interface AppOptions {
   clock: Clock;
   logger?: boolean;
   corsOrigin?: string;
+  /** Shared public demo: the data resets every N minutes (see demo.ts). The UI shows when. */
+  demoResetMinutes?: number;
+  /** Serve the built Angular app from this folder, with the SPA fallback (production, one service). */
+  staticDir?: string;
 }
 
 const errors = (...codes: number[]) => Object.fromEntries(codes.map((c) => [c, ApiError]));
@@ -57,6 +63,11 @@ export async function buildApp(opts: AppOptions) {
   }).withTypeProvider<TypeBoxTypeProvider>();
   const repo = createRepo(opts.db);
   const ctx = () => ({ now: nowIso(opts.clock), today: today(opts.clock) });
+
+  // The demo is full of synthetic member names: keep every page and response out of search results.
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('X-Robots-Tag', 'noindex, nofollow');
+  });
 
   await app.register(cors, { origin: opts.corsOrigin ?? false, allowedHeaders: ['content-type', 'x-demo-user'] });
   await app.register(swagger, {
@@ -105,9 +116,25 @@ export async function buildApp(opts: AppOptions) {
     req.log.error({ err: { message: err.message, stack: err.stack } }, 'unhandled error');
     return reply.status(500).send({ code: 'internal', message: 'Something went wrong on our side. Try again.' });
   });
-  app.setNotFoundHandler((req, reply) =>
-    reply.status(404).send({ code: 'not_found', message: `No route for ${req.method} ${req.url.split('?')[0]}.` }),
-  );
+  if (opts.staticDir) {
+    // Production: this one service also serves the built Angular app (same origin, so no CORS).
+    // Hashed bundles cache for a year; index.html is always revalidated so a deploy shows up at once.
+    await app.register(fastifyStatic, {
+      root: opts.staticDir,
+      wildcard: false,
+      setHeaders: (res, path) =>
+        res.header('Cache-Control', path.endsWith('index.html') ? 'no-cache' : 'public, max-age=31536000, immutable'),
+    });
+  }
+  app.setNotFoundHandler((req, reply) => {
+    // App routes such as /cases/CASE-0001 are Angular's: hand them index.html. API misses stay JSON 404s.
+    if (opts.staticDir && req.method === 'GET' && !req.url.startsWith('/api/')) {
+      return reply.header('Cache-Control', 'no-cache').sendFile('index.html');
+    }
+    return reply
+      .status(404)
+      .send({ code: 'not_found', message: `No route for ${req.method} ${req.url.split('?')[0]}.` });
+  });
 
   app.get('/api/health', async () => ({ ok: true }));
 
@@ -121,11 +148,29 @@ export async function buildApp(opts: AppOptions) {
             now: Type.String({ format: 'date-time' }),
             today: Type.String({ format: 'date' }),
             timeZone: Type.String(),
+            demo: Type.Optional(
+              Type.Object({
+                resetEveryMinutes: Type.Integer(),
+                nextResetAt: Type.String({ format: 'date-time' }),
+              }),
+            ),
           }),
         },
       },
     },
-    async () => ({ now: nowIso(opts.clock), today: today(opts.clock), timeZone: opts.clock.timeZone }),
+    async () => ({
+      now: nowIso(opts.clock),
+      today: today(opts.clock),
+      timeZone: opts.clock.timeZone,
+      ...(opts.demoResetMinutes
+        ? {
+            demo: {
+              resetEveryMinutes: opts.demoResetMinutes,
+              nextResetAt: nextResetAt(opts.clock.now(), opts.demoResetMinutes).toISOString(),
+            },
+          }
+        : {}),
+    }),
   );
 
   app.get('/api/users', { schema: { response: { 200: Type.Array(User) } } }, async () => repo.listUsers());
