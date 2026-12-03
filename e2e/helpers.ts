@@ -5,9 +5,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export const FIXTURES = {
   user: 'Dana Alvarez',
   /** Dana's in-progress case with no open tasks: next follow-up starts as "None scheduled". */
-  emptyCase: { id: 'CASE-00035', member: 'Theo Marrowvale' },
-  /** Dana's case with an overdue and a due-today task. */
-  busyCase: { id: 'CASE-00071', member: 'Tobias Frostmore' },
+  emptyCase: { id: 'CASE-00008', member: 'Beatrix Brookby' },
+  /** Dana's case with an overdue and a due-today task, plus an open "Mail appointment reminder letter". */
+  busyCase: { id: 'CASE-00145', member: 'Yusuf Mossdale' },
 } as const;
 
 /** Press Tab until `target` has focus: proves it is reachable by keyboard, in order. */

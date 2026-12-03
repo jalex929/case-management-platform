@@ -3,6 +3,7 @@
 :host {
   display: grid;
   grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr); // never wider than the screen
   min-height: 100vh;
 }
 
@@ -90,7 +91,7 @@
 
 .frame {
   display: grid;
-  grid-template-columns: var(--shell-nav-width) 1fr;
+  grid-template-columns: var(--shell-nav-width) minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -154,7 +155,10 @@ main {
 
 @media (max-width: t.$bp-medium) {
   .frame {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(
+      0,
+      1fr
+    ); // the nav list scrolls sideways instead of widening the page
   }
   .primary-nav {
     border-right: 0;
@@ -183,5 +187,13 @@ main {
   .user-switch {
     margin-left: 0;
     width: 100%;
+  }
+  .switch-select {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .switch-note {
+    display: none; // Settings explains the simulated sign-in
   }
 }

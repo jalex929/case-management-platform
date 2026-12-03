@@ -10,7 +10,7 @@
     width: 11rem;
   }
   .search {
-    flex: 1 1 18rem;
+    flex: 1 1 12rem;
     width: auto;
   }
 }
@@ -81,4 +81,12 @@ tr.mat-mdc-row:hover {
 }
 .block-flag {
   margin-left: var(--space-2);
+}
+
+@media (max-width: 40rem) {
+  .toolbar mat-form-field,
+  .toolbar .search {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }

@@ -28,6 +28,8 @@ test.describe('case queue', () => {
 
     await page.getByRole('button', { name: 'Reset filters' }).first().click();
     await expect(page).toHaveURL(/\/cases$/);
+    // The button disappears once nothing is filtered, so focus must land somewhere useful.
+    await expect(page.getByRole('searchbox', { name: 'Search by member name or ID' })).toBeFocused();
   });
 
   test('sorting by member name updates the URL and announces sort state', async ({ page }) => {
@@ -109,5 +111,20 @@ test.describe('tasks', () => {
     await page.goto('/cases/CASE-99999/overview');
     await expect(page.getByRole('alert')).toContainText('Case CASE-99999 was not found.');
     await expect(page.getByRole('link', { name: 'Back to cases' })).toBeVisible();
+  });
+});
+
+test.describe('small screens', () => {
+  test.use({ viewport: { width: 390, height: 800 } });
+  test('no main page is wider than a phone screen', async ({ page }) => {
+    for (const url of ['/dashboard', '/cases', `/cases/${FIXTURES.busyCase.id}/overview`, '/tasks', '/settings']) {
+      await page.goto(url);
+      await settled(page);
+      const { scroll, client } = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(scroll, `${url} scrolls sideways`).toBeLessThanOrEqual(client);
+    }
   });
 });

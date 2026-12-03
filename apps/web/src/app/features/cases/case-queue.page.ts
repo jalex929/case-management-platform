@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -195,8 +203,13 @@ export class CaseQueuePage {
     );
   }
 
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
+  /** The Reset button disappears once nothing is filtered, so focus moves to the search box. */
   protected reset() {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    void this.router
+      .navigate([], { relativeTo: this.route, queryParams: {} })
+      .then(() => this.searchInput()?.nativeElement.focus());
   }
 
   protected retry() {

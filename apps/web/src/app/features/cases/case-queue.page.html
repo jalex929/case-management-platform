@@ -9,6 +9,7 @@
   <mat-form-field class="search">
     <mat-label>Search by member name or ID</mat-label>
     <input
+      #searchInput
       matInput
       type="search"
       autocomplete="off"
@@ -70,10 +71,6 @@
       >Has overdue tasks</mat-checkbox
     >
   </div>
-
-  <button mat-button type="button" (click)="reset()" [disabled]="!hasFilters()">
-    Reset filters
-  </button>
 </form>
 
 <div class="result-bar">
@@ -83,6 +80,9 @@
       Showing cases that need attention.
       <button mat-button type="button" (click)="update({ needsAttention: null })">Show all</button>
     </p>
+  }
+  @if (hasFilters()) {
+    <button mat-button type="button" class="reset" (click)="reset()">Reset filters</button>
   }
 </div>
 
@@ -127,7 +127,7 @@
 
       <ng-container matColumnDef="caseId">
         <th mat-header-cell *matHeaderCellDef>Case</th>
-        <td mat-cell *matCellDef="let c" class="num">{{ c.caseId }}</td>
+        <td mat-cell *matCellDef="let c" class="num nowrap">{{ c.caseId }}</td>
       </ng-container>
 
       <ng-container matColumnDef="assignee">

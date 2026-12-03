@@ -190,9 +190,14 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
         const due = addDays(opts.today, int(-20, 25));
         let tStatus: string;
         if (status === 'closed') tStatus = rand() < 0.8 ? 'completed' : 'cancelled';
-        else {
+        else if (due < opts.today) {
+          // Past due dates are mostly done, as on a real caseload. About 1 in 7 is still open (overdue),
+          // so a case manager sees a handful of overdue tasks, not most of their caseload.
           const s = rand();
-          tStatus = s < 0.5 ? 'open' : s < 0.7 ? 'in_progress' : s < 0.93 ? 'completed' : 'cancelled';
+          tStatus = s < 0.8 ? 'completed' : s < 0.86 ? 'cancelled' : s < 0.95 ? 'open' : 'in_progress';
+        } else {
+          const s = rand();
+          tStatus = s < 0.6 ? 'open' : s < 0.9 ? 'in_progress' : s < 0.97 ? 'completed' : 'cancelled';
         }
         const owner = assignee ?? pick(caseManagers).id;
         const completedAt =
