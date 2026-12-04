@@ -7,7 +7,17 @@ import type { Db } from './db.ts';
 import { seed } from './seed/seed.ts';
 
 /** Children before parents, so foreign keys never block the delete. */
-const TABLES = ['activity_events', 'tasks', 'cases', 'members', 'users', 'teams', 'counters'] as const;
+const TABLES = [
+  'activity_events',
+  'note_amendments',
+  'notes',
+  'tasks',
+  'cases',
+  'members',
+  'users',
+  'teams',
+  'counters',
+] as const;
 
 /** Replace all data with a fresh seed, in one transaction: readers see the old data or the new, never half. */
 export function resetDemoData(db: Db, clock: Clock): void {

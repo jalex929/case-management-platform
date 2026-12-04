@@ -30,6 +30,8 @@ const PATHS = {
     'M9 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M15.5 4.6a3.5 3.5 0 0 1 0 6.3M18 15.3c1.8.6 3 2.2 3.5 4.7',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   inbox: 'M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6l2-8Z',
+  note: 'M6 3h9l4 4v14H6V3Zm9 0v4h4M9 12h7M9 16h7',
+  edit: 'M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -60,6 +60,12 @@
           <dd>{{ c.lastActivityAt | timestamp }}</dd>
         </div>
       </dl>
+      @if (c.holdReason) {
+        <p class="hold-reason">
+          <ds-icon name="pause" [size]="16" />
+          <span><strong>On hold:</strong> {{ c.holdReason }}</span>
+        </p>
+      }
       <div class="header-actions">
         @for (a of c.attention; track a.rule) {
           <ds-flag>{{ a.label }}</ds-flag>

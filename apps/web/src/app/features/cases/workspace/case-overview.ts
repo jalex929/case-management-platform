@@ -6,8 +6,9 @@ import { LOADING, keepPrevious, toLoad } from '../../../core/api';
 import { DemoSession } from '../../../core/session';
 import { Flag } from '../../../design-system/badges';
 import { EmptyState, ErrorState, Skeleton } from '../../../design-system/states';
-import { DatePipe, RelativeDuePipe } from '../../../shared/dates';
-import { CasesApi, TasksApi } from '../../data-access';
+import { LABELS } from 'contracts/web';
+import { DatePipe, RelativeDuePipe, TimestampPipe } from '../../../shared/dates';
+import { CasesApi, NotesApi, TasksApi } from '../../data-access';
 import { CaseContext } from './case-context';
 import { TimelineItem } from './timeline-item';
 
@@ -25,6 +26,7 @@ const CONTACT = { phone: 'Phone', email: 'Email', text: 'Text message', mail: 'M
     TimelineItem,
     DatePipe,
     RelativeDuePipe,
+    TimestampPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -82,6 +84,27 @@ const CONTACT = { phone: 'Phone', email: 'Email', text: 'Text message', mail: 'M
         }
       </section>
 
+      <section class="card panel wide" aria-labelledby="latest-note-h">
+        <div class="panel-head">
+          <h3 id="latest-note-h">Latest note</h3>
+          <a routerLink="../notes">All notes</a>
+        </div>
+        @if (data(); as d) {
+          @if (d.latestNote; as n) {
+            <p class="note-meta">
+              <strong>{{ noteLabels[n.type] }}</strong> · {{ n.author.displayName }} ·
+              <time [attr.datetime]="n.submittedAt">{{ n.submittedAt! | timestamp }}</time>
+            </p>
+            <p class="note-subject">{{ n.subject }}</p>
+            <p class="note-body">{{ n.body }}</p>
+          } @else {
+            <ds-empty-state icon="note" title="No notes yet" />
+          }
+        } @else {
+          <ds-skeleton [lines]="3" />
+        }
+      </section>
+
       <section class="card panel wide" aria-labelledby="recent-h">
         <div class="panel-head">
           <h3 id="recent-h">Recent activity</h3>
@@ -99,7 +122,7 @@ const CONTACT = { phone: 'Phone', email: 'Email', text: 'Text message', mail: 'M
       </section>
     </div>
     <p class="muted coming">
-      Assessments, care plans and notes are added in later milestones of this demo.
+      Assessments and care plans are added in later milestones of this demo.
     </p>
   `,
   styles: `
@@ -151,6 +174,20 @@ const CONTACT = { phone: 'Phone', email: 'Email', text: 'Text message', mail: 'M
     .grow {
       flex: 1;
     }
+    .note-meta {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+    }
+    .note-subject {
+      margin: var(--space-1) 0;
+      font-weight: 650;
+    }
+    .note-body {
+      margin: 0;
+      white-space: pre-line;
+      max-width: 70ch;
+    }
     .coming {
       margin-top: var(--space-4);
       font-size: var(--text-sm);
@@ -166,6 +203,8 @@ export class CaseOverview {
   protected readonly ctx = inject(CaseContext);
   private readonly tasks = inject(TasksApi);
   private readonly cases = inject(CasesApi);
+  private readonly notes = inject(NotesApi);
+  protected readonly noteLabels = LABELS.noteType;
   private readonly session = inject(DemoSession);
   protected readonly contact = CONTACT;
 
@@ -173,7 +212,11 @@ export class CaseOverview {
     toObservable(computed(() => ({ id: this.ctx.caseId(), v: this.session.dataVersion() }))).pipe(
       switchMap(({ id }) =>
         toLoad(
-          combineLatest({ tasks: this.tasks.forCase(id), activity: this.cases.activity(id, 1, 5) }),
+          combineLatest({
+            tasks: this.tasks.forCase(id),
+            activity: this.cases.activity(id, 1, 5),
+            notes: this.notes.forCase(id),
+          }),
         ),
       ),
       keepPrevious(),
@@ -188,6 +231,7 @@ export class CaseOverview {
         .filter((t) => t.status === 'open' || t.status === 'in_progress')
         .slice(0, 5),
       activity: d.activity.items,
+      latestNote: d.notes.items.find((n) => n.status === 'submitted'),
     };
   });
 }

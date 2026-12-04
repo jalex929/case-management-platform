@@ -9,6 +9,11 @@ import type {
   CaseQueuePage,
   CaseSort,
   DashboardSummary,
+  Note,
+  NoteCreate,
+  NotePage,
+  NotePatch,
+  NoteType,
   TaskCreate,
   TaskPage,
   TaskPatch,
@@ -86,6 +91,37 @@ export class TasksApi {
   }
   update(id: string, patch: TaskPatch) {
     return this.api.patch<TaskWithMember>(`/tasks/${encodeURIComponent(id)}`, patch).pipe(
+      asAppError(),
+      tap(() => this.session.dataChanged()),
+    );
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class NotesApi {
+  private readonly api = inject(ApiClient);
+  private readonly session = inject(DemoSession);
+
+  forCase(caseId: string, types: NoteType[] = []) {
+    return this.api.get<NotePage>(`/cases/${encodeURIComponent(caseId)}/notes`, {
+      pageSize: 100,
+      ...(types.length ? { type: types.join(',') } : {}),
+    });
+  }
+  create(input: NoteCreate) {
+    return this.api.post<Note>('/notes', input).pipe(
+      asAppError(),
+      tap(() => this.session.dataChanged()),
+    );
+  }
+  update(id: string, patch: NotePatch) {
+    return this.api.patch<Note>(`/notes/${encodeURIComponent(id)}`, patch).pipe(
+      asAppError(),
+      tap(() => this.session.dataChanged()),
+    );
+  }
+  amend(id: string, body: string) {
+    return this.api.post<Note>(`/notes/${encodeURIComponent(id)}/amendments`, { body }).pipe(
       asAppError(),
       tap(() => this.session.dataChanged()),
     );

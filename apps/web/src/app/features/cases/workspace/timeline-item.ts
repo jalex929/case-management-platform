@@ -10,6 +10,10 @@ const ICONS: Partial<Record<ActivityEvent['type'], IconName>> = {
   task_cancelled: 'x',
   task_reopened: 'refresh',
   task_updated: 'activity',
+  note_drafted: 'edit',
+  note_draft_updated: 'edit',
+  note_submitted: 'note',
+  note_amended: 'edit',
 };
 
 /** One timeline entry: what happened, who did it, and when. */

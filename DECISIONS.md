@@ -66,3 +66,12 @@ Each entry records the date, the decision and who made it:
 - **build default:** Timestamps add the year when it differs from the server's today, so a case last touched in December 2025 can't read as a date still to come.
 - **Jay's:** A better favicon. **build default:** It matches the header mark, a navy rounded square with a white "CM", as SVG with ICO and Apple touch fallbacks, and `theme-color` set to the brand navy.
 - **build default:** Only hashed bundles (`main-AB12cd34.js`) get the one-year immutable cache. Every other static file, favicons included, is revalidated, so a changed icon shows up after a deploy.
+
+## 2026-12-03: Case notes
+
+- **Jay's:** Cases need notes so the data feels real: why a case is on hold, what service is being coordinated, contact attempts. Built before the AI summary and before the case study goes out.
+- **proposed, approved:** The on-hold reason shows in the case header, and the note that put the case on hold sits in its notes.
+- **build default:** Notes follow the brief: five types, draft then submit, submitted notes never edited, corrections as amendments. Every note change writes its activity event in the same transaction (`note_drafted`, `note_draft_updated`, `note_submitted`, `note_amended`).
+- **build default:** A draft is visible only to its author until submitted; the API returns 404 for someone else's draft. Writing notes follows the same rules as tasks (assigned case manager or the team's supervisor; the director can't).
+- **build default:** Seeded notes use their own random stream, so every existing member, case, task and test fixture is unchanged. Each case gets an intake note, two or three notes from its service theme, sometimes a general one, and a hold or closing note that is always the latest. Wording is operational only: scheduling, contact and paperwork, never clinical. All organizations named in notes are fictional.
+- **build default:** `cases.hold_reason` is stored on the case and returned only while the status is on hold. Schema version 3; older demo databases are dropped and reseeded.

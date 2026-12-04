@@ -25,6 +25,56 @@
         }
       }
     },
+    "/api/context": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "now",
+                    "today",
+                    "timeZone"
+                  ],
+                  "properties": {
+                    "now": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "today": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "demo": {
+                      "type": "object",
+                      "required": [
+                        "resetEveryMinutes",
+                        "nextResetAt"
+                      ],
+                      "properties": {
+                        "resetEveryMinutes": {
+                          "type": "integer"
+                        },
+                        "nextResetAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users": {
       "get": {
         "responses": {
@@ -39,7 +89,9 @@
                     "required": [
                       "id",
                       "displayName",
-                      "role"
+                      "role",
+                      "title",
+                      "teamId"
                     ],
                     "properties": {
                       "id": {
@@ -69,6 +121,75 @@
                             ]
                           }
                         ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "teamId": {
+                        "type": "string",
+                        "description": "Null for the department director",
+                        "nullable": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organization": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "directorId",
+                    "teams"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "directorId": {
+                      "type": "string"
+                    },
+                    "teams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "focus",
+                          "supervisorId",
+                          "caseloadTarget"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "focus": {
+                            "type": "string",
+                            "description": "Which members this team works with"
+                          },
+                          "supervisorId": {
+                            "type": "string"
+                          },
+                          "caseloadTarget": {
+                            "type": "integer",
+                            "description": "Active cases a case manager on this team usually carries"
+                          }
+                        }
                       }
                     }
                   }
@@ -211,10 +332,14 @@
                   "required": [
                     "asOf",
                     "today",
+                    "scope",
+                    "scopeLabel",
                     "metrics",
                     "priorityWork",
                     "upcomingTasks",
-                    "recentActivity"
+                    "recentActivity",
+                    "workload",
+                    "teams"
                   ],
                   "properties": {
                     "asOf": {
@@ -225,13 +350,40 @@
                       "type": "string",
                       "format": "date"
                     },
+                    "scope": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "mine"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "team"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "organization"
+                          ]
+                        }
+                      ]
+                    },
+                    "scopeLabel": {
+                      "type": "string",
+                      "description": "e.g. 'Your caseload', 'Community Support team'"
+                    },
                     "metrics": {
                       "type": "object",
                       "required": [
                         "activeCases",
                         "needsAttention",
                         "overdueTasks",
-                        "upcomingFollowUps"
+                        "upcomingFollowUps",
+                        "unassignedCases"
                       ],
                       "properties": {
                         "activeCases": {
@@ -246,6 +398,10 @@
                         "upcomingFollowUps": {
                           "type": "integer",
                           "description": "Active tasks due today through the next 7 days"
+                        },
+                        "unassignedCases": {
+                          "type": "integer",
+                          "description": "Active cases in scope with no case manager"
                         }
                       }
                     },
@@ -256,6 +412,7 @@
                         "required": [
                           "caseId",
                           "memberDisplayName",
+                          "assigneeName",
                           "reason"
                         ],
                         "properties": {
@@ -264,6 +421,10 @@
                           },
                           "memberDisplayName": {
                             "type": "string"
+                          },
+                          "assigneeName": {
+                            "type": "string",
+                            "nullable": true
                           },
                           "reason": {
                             "type": "object",
@@ -549,7 +710,25 @@
                               {
                                 "type": "string",
                                 "enum": [
+                                  "note_drafted"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "note_draft_updated"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
                                   "note_submitted"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "note_amended"
                                 ]
                               },
                               {
@@ -628,6 +807,176 @@
                           }
                         }
                       }
+                    },
+                    "workload": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "user",
+                          "teamId",
+                          "activeCases",
+                          "needsAttention",
+                          "overdueTasks",
+                          "caseloadTarget"
+                        ],
+                        "properties": {
+                          "user": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "displayName",
+                              "role"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "case_manager"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "supervisor"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "administrator"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "teamId": {
+                            "type": "string"
+                          },
+                          "activeCases": {
+                            "type": "integer"
+                          },
+                          "needsAttention": {
+                            "type": "integer"
+                          },
+                          "overdueTasks": {
+                            "type": "integer"
+                          },
+                          "caseloadTarget": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "description": "Per case manager. Team and organization scopes only."
+                    },
+                    "teams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "team",
+                          "supervisor",
+                          "caseManagers",
+                          "activeCases",
+                          "needsAttention",
+                          "overdueTasks",
+                          "unassignedCases"
+                        ],
+                        "properties": {
+                          "team": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "name",
+                              "focus",
+                              "supervisorId",
+                              "caseloadTarget"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "focus": {
+                                "type": "string",
+                                "description": "Which members this team works with"
+                              },
+                              "supervisorId": {
+                                "type": "string"
+                              },
+                              "caseloadTarget": {
+                                "type": "integer",
+                                "description": "Active cases a case manager on this team usually carries"
+                              }
+                            }
+                          },
+                          "supervisor": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "displayName",
+                              "role"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "case_manager"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "supervisor"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "administrator"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "caseManagers": {
+                            "type": "integer"
+                          },
+                          "activeCases": {
+                            "type": "integer"
+                          },
+                          "needsAttention": {
+                            "type": "integer"
+                          },
+                          "overdueTasks": {
+                            "type": "integer"
+                          },
+                          "unassignedCases": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "description": "Per team. Organization scope only."
                     }
                   }
                 }
@@ -717,6 +1066,15 @@
             "in": "query",
             "name": "q",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "description": "Team id, or 'mine' for the signed-in user's team"
           },
           {
             "schema": {
@@ -1207,9 +1565,11 @@
                     "id",
                     "member",
                     "assignee",
+                    "team",
                     "status",
                     "priority",
                     "summary",
+                    "holdReason",
                     "openedAt",
                     "updatedAt",
                     "lastActivityAt",
@@ -1336,6 +1696,21 @@
                       },
                       "nullable": true
                     },
+                    "team": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    },
                     "status": {
                       "anyOf": [
                         {
@@ -1389,6 +1764,11 @@
                     },
                     "summary": {
                       "type": "string"
+                    },
+                    "holdReason": {
+                      "type": "string",
+                      "description": "Why the case is paused. Set only when status is on_hold.",
+                      "nullable": true
                     },
                     "openedAt": {
                       "type": "string",
@@ -1615,6 +1995,15 @@
             "in": "query",
             "name": "caseId",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "description": "Team id, or 'mine'"
           },
           {
             "schema": {
@@ -2229,7 +2618,25 @@
                               {
                                 "type": "string",
                                 "enum": [
+                                  "note_drafted"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "note_draft_updated"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
                                   "note_submitted"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "note_amended"
                                 ]
                               },
                               {
@@ -2474,6 +2881,15 @@
             "in": "query",
             "name": "caseId",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "description": "Team id, or 'mine'"
           },
           {
             "schema": {
@@ -3940,6 +4356,2196 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/notes": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "description": "Comma-separated NoteType values"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "in": "path",
+            "name": "caseId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "caseId",
+                          "type",
+                          "subject",
+                          "body",
+                          "status",
+                          "author",
+                          "createdAt",
+                          "updatedAt",
+                          "submittedAt",
+                          "version",
+                          "amendments"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "caseId": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "phone_contact"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "appointment_coordination"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "general_update"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "follow_up_attempt"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "administrative"
+                                ]
+                              }
+                            ]
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "draft"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "submitted"
+                                ]
+                              }
+                            ]
+                          },
+                          "author": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "displayName",
+                              "role"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "case_manager"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "supervisor"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "administrator"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "submittedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "version": {
+                            "type": "integer"
+                          },
+                          "amendments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "author",
+                                "body",
+                                "createdAt"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "author": {
+                                  "type": "object",
+                                  "required": [
+                                    "id",
+                                    "displayName",
+                                    "role"
+                                  ],
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "displayName": {
+                                      "type": "string"
+                                    },
+                                    "role": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "case_manager"
+                                          ]
+                                        },
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "supervisor"
+                                          ]
+                                        },
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "administrator"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "body": {
+                                  "type": "string"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "caseId",
+                  "type",
+                  "subject",
+                  "body"
+                ],
+                "properties": {
+                  "caseId": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "phone_contact"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "appointment_coordination"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "general_update"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "follow_up_attempt"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "administrative"
+                        ]
+                      }
+                    ]
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "submit": {
+                    "type": "boolean",
+                    "description": "Submit now instead of saving a draft"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "caseId",
+                    "type",
+                    "subject",
+                    "body",
+                    "status",
+                    "author",
+                    "createdAt",
+                    "updatedAt",
+                    "submittedAt",
+                    "version",
+                    "amendments"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "caseId": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "phone_contact"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "appointment_coordination"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "general_update"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "follow_up_attempt"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "administrative"
+                          ]
+                        }
+                      ]
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "draft"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "submitted"
+                          ]
+                        }
+                      ]
+                    },
+                    "author": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "displayName",
+                        "role"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "case_manager"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "supervisor"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "administrator"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "submittedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "amendments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "author",
+                          "body",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "displayName",
+                              "role"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "case_manager"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "supervisor"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "administrator"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes/{noteId}": {
+      "patch": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "phone_contact"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "appointment_coordination"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "general_update"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "follow_up_attempt"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "administrative"
+                        ]
+                      }
+                    ]
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "submitted"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "in": "path",
+            "name": "noteId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "caseId",
+                    "type",
+                    "subject",
+                    "body",
+                    "status",
+                    "author",
+                    "createdAt",
+                    "updatedAt",
+                    "submittedAt",
+                    "version",
+                    "amendments"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "caseId": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "phone_contact"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "appointment_coordination"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "general_update"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "follow_up_attempt"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "administrative"
+                          ]
+                        }
+                      ]
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "draft"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "submitted"
+                          ]
+                        }
+                      ]
+                    },
+                    "author": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "displayName",
+                        "role"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "case_manager"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "supervisor"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "administrator"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "submittedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "amendments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "author",
+                          "body",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "displayName",
+                              "role"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "case_manager"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "supervisor"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "administrator"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes/{noteId}/amendments": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "in": "path",
+            "name": "noteId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "caseId",
+                    "type",
+                    "subject",
+                    "body",
+                    "status",
+                    "author",
+                    "createdAt",
+                    "updatedAt",
+                    "submittedAt",
+                    "version",
+                    "amendments"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "caseId": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "phone_contact"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "appointment_coordination"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "general_update"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "follow_up_attempt"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "administrative"
+                          ]
+                        }
+                      ]
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "draft"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "submitted"
+                          ]
+                        }
+                      ]
+                    },
+                    "author": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "displayName",
+                        "role"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "case_manager"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "supervisor"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "administrator"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "submittedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "amendments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "author",
+                          "body",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "displayName",
+                              "role"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "case_manager"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "supervisor"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "administrator"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {

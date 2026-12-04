@@ -40,7 +40,10 @@ export const ActivityType = Type.Union([
   Type.Literal('task_reopened'),
   Type.Literal('case_status_changed'),
   Type.Literal('case_reassigned'),
+  Type.Literal('note_drafted'),
+  Type.Literal('note_draft_updated'),
   Type.Literal('note_submitted'),
+  Type.Literal('note_amended'),
   Type.Literal('assessment_submitted'),
   Type.Literal('care_plan_created'),
 ]);
@@ -151,6 +154,7 @@ export const CaseDetail = Type.Object({
   status: CaseStatus,
   priority: Priority,
   summary: Type.String(),
+  holdReason: Nullable(Type.String({ description: 'Why the case is paused. Set only when status is on_hold.' })),
   openedAt: Timestamp(),
   updatedAt: Timestamp(),
   lastActivityAt: Timestamp(),
@@ -217,6 +221,74 @@ export const TaskQuery = Type.Object({
 });
 
 export const TaskPage = pageOf(TaskWithMember);
+
+export const NoteType = Type.Union([
+  Type.Literal('phone_contact'),
+  Type.Literal('appointment_coordination'),
+  Type.Literal('general_update'),
+  Type.Literal('follow_up_attempt'),
+  Type.Literal('administrative'),
+]);
+export const NoteStatus = Type.Union([Type.Literal('draft'), Type.Literal('submitted')]);
+
+/** A correction added to a submitted note. The note itself never changes once submitted. */
+export const NoteAmendment = Type.Object({
+  id: Type.String(),
+  author: User,
+  body: Type.String(),
+  createdAt: Timestamp(),
+});
+
+export const Note = Type.Object({
+  id: Type.String(),
+  caseId: Type.String(),
+  type: NoteType,
+  subject: Type.String(),
+  body: Type.String(),
+  status: NoteStatus,
+  author: User,
+  createdAt: Timestamp(),
+  updatedAt: Timestamp(),
+  submittedAt: Nullable(Timestamp()),
+  version: Type.Integer(),
+  amendments: Type.Array(NoteAmendment),
+});
+
+export const NoteCreate = Type.Object(
+  {
+    caseId: Type.String(),
+    type: NoteType,
+    subject: Type.String({ minLength: 1, maxLength: 120 }),
+    body: Type.String({ minLength: 1, maxLength: 4000 }),
+    submit: Type.Optional(Type.Boolean({ description: 'Submit now instead of saving a draft' })),
+  },
+  { additionalProperties: false },
+);
+
+/** Drafts only, by their author. Sending status 'submitted' submits the draft. */
+export const NotePatch = Type.Object(
+  {
+    version: Type.Integer(),
+    type: Type.Optional(NoteType),
+    subject: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
+    body: Type.Optional(Type.String({ minLength: 1, maxLength: 4000 })),
+    status: Type.Optional(Type.Literal('submitted')),
+  },
+  { additionalProperties: false },
+);
+
+export const NoteAmendmentCreate = Type.Object(
+  { body: Type.String({ minLength: 1, maxLength: 2000 }) },
+  { additionalProperties: false },
+);
+
+export const NoteQuery = Type.Object({
+  type: Type.Optional(Type.String({ description: 'Comma-separated NoteType values' })),
+  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
+  pageSize: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 50 })),
+});
+
+export const NotePage = pageOf(Note);
 
 export const ActivityEvent = Type.Object({
   id: Type.String(),
@@ -305,6 +377,15 @@ export type TaskCreate = Static<typeof TaskCreate>;
 export type TaskPatch = Static<typeof TaskPatch>;
 export type TaskQuery = Static<typeof TaskQuery>;
 export type TaskPage = Static<typeof TaskPage>;
+export type NoteType = Static<typeof NoteType>;
+export type NoteStatus = Static<typeof NoteStatus>;
+export type NoteAmendment = Static<typeof NoteAmendment>;
+export type Note = Static<typeof Note>;
+export type NoteCreate = Static<typeof NoteCreate>;
+export type NotePatch = Static<typeof NotePatch>;
+export type NoteAmendmentCreate = Static<typeof NoteAmendmentCreate>;
+export type NoteQuery = Static<typeof NoteQuery>;
+export type NotePage = Static<typeof NotePage>;
 export type ActivityEvent = Static<typeof ActivityEvent>;
 export type ActivityPage = Static<typeof ActivityPage>;
 export type DashboardSummary = Static<typeof DashboardSummary>;

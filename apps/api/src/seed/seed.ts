@@ -5,6 +5,7 @@
  */
 import { addDays, type DateOnly } from 'contracts';
 import { nextId, type Db } from '../db.ts';
+import { seedNotes } from './notes.ts';
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -347,6 +348,8 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
         event(caseId, 'task_created', team.supervisorId, created, 'task', taskId, `Task created: ${title}`);
       }
     }
+
+    seedNotes(db, { now: opts.now, today: opts.today, seed: opts.seed ?? 20261202 });
   })();
 }
 

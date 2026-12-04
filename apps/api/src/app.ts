@@ -13,6 +13,12 @@ import {
   CaseQueuePage,
   CaseQueueQuery,
   DashboardSummary,
+  Note,
+  NoteAmendmentCreate,
+  NoteCreate,
+  NotePage,
+  NotePatch,
+  NoteQuery,
   Organization,
   StaffMember,
   TaskCreate,
@@ -53,6 +59,7 @@ export interface AppOptions {
 const errors = (...codes: number[]) => Object.fromEntries(codes.map((c) => [c, ApiError]));
 const CaseParams = Type.Object({ caseId: Type.String({ maxLength: 40 }) });
 const TaskParams = Type.Object({ taskId: Type.String({ maxLength: 40 }) });
+const NoteParams = Type.Object({ noteId: Type.String({ maxLength: 40 }) });
 const Paging = Type.Object({
   page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
   pageSize: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 25 })),
@@ -254,6 +261,48 @@ export async function buildApp(opts: AppOptions) {
     async (req) => {
       const { now, today: t } = ctx();
       return repo.updateTask(req.params.taskId, req.body, req.user, now, t);
+    },
+  );
+
+  app.get(
+    '/api/cases/:caseId/notes',
+    { schema: { params: CaseParams, querystring: NoteQuery, response: { 200: NotePage, ...errors(400, 401, 404) } } },
+    async (req) => {
+      repo.getCase(req.params.caseId, ctx().today);
+      return repo.listNotes(req.params.caseId, req.query, req.user);
+    },
+  );
+
+  app.post(
+    '/api/notes',
+    { schema: { body: NoteCreate, response: { 201: Note, ...errors(400, 401, 403, 404) } } },
+    async (req, reply) => {
+      const { now, today: t } = ctx();
+      return reply.status(201).send(repo.createNote(req.body, req.user, now, t));
+    },
+  );
+
+  app.patch(
+    '/api/notes/:noteId',
+    { schema: { params: NoteParams, body: NotePatch, response: { 200: Note, ...errors(400, 401, 403, 404, 409) } } },
+    async (req) => {
+      const { now, today: t } = ctx();
+      return repo.updateNote(req.params.noteId, req.body, req.user, now, t);
+    },
+  );
+
+  app.post(
+    '/api/notes/:noteId/amendments',
+    {
+      schema: {
+        params: NoteParams,
+        body: NoteAmendmentCreate,
+        response: { 201: Note, ...errors(400, 401, 403, 404) },
+      },
+    },
+    async (req, reply) => {
+      const { now, today: t } = ctx();
+      return reply.status(201).send(repo.amendNote(req.params.noteId, req.body, req.user, now, t));
     },
   );
 

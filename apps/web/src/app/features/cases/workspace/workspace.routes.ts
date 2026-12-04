@@ -13,6 +13,11 @@ export const workspaceRoutes: Routes = [
     loadComponent: () => import('./case-tasks').then((m) => m.CaseTasks),
   },
   {
+    path: 'notes',
+    title: 'Case notes',
+    loadComponent: () => import('./case-notes').then((m) => m.CaseNotes),
+  },
+  {
     path: 'activity',
     title: 'Case activity',
     loadComponent: () => import('./case-activity').then((m) => m.CaseActivity),

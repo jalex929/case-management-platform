@@ -11,6 +11,12 @@ import {
   isOverdue,
   type ActivityEvent,
   type CaseDetail,
+  type Note,
+  type NoteAmendmentCreate,
+  type NoteCreate,
+  type NotePatch,
+  type NoteQuery,
+  type NoteType,
   type CaseQueueQuery,
   type CaseQueueRow,
   type CaseSort,
@@ -46,7 +52,7 @@ WITH t AS (
   FROM tasks GROUP BY case_id
 ),
 a AS (SELECT case_id, MAX(occurred_at) AS last_activity FROM activity_events GROUP BY case_id)
-SELECT c.id, c.member_id, c.team_id, tm.name AS team_name, c.assigned_user_id, c.status, c.priority, c.summary, c.opened_at, c.updated_at, c.version,
+SELECT c.id, c.member_id, c.team_id, tm.name AS team_name, c.assigned_user_id, c.status, c.priority, c.summary, c.hold_reason, c.opened_at, c.updated_at, c.version,
   m.first_name, m.last_name, m.preferred_name, m.preferred_contact_method, m.date_of_birth, m.created_at AS member_created_at,
   u.display_name AS assignee_name, u.role AS assignee_role,
   COALESCE(t.open_count, 0) AS open_count, COALESCE(t.overdue_count, 0) AS overdue_count, t.next_follow_up,
@@ -67,6 +73,7 @@ interface CaseSqlRow {
   status: CaseStatus;
   priority: Priority;
   summary: string;
+  hold_reason: string | null;
   opened_at: string;
   updated_at: string;
   version: number;
@@ -133,6 +140,7 @@ function toCaseDetail(r: CaseSqlRow): CaseDetail {
     status: r.status,
     priority: r.priority,
     summary: r.summary,
+    holdReason: r.status === 'on_hold' ? r.hold_reason : null,
     openedAt: r.opened_at,
     updatedAt: r.updated_at,
     lastActivityAt: r.last_activity,
@@ -470,6 +478,183 @@ export function createRepo(db: Db) {
     })();
   }
 
+  // ---------- notes ----------
+  interface NoteSqlRow {
+    id: string;
+    case_id: string;
+    author_id: string;
+    author_name: string;
+    author_role: Role;
+    type: NoteType;
+    subject: string;
+    body: string;
+    status: 'draft' | 'submitted';
+    created_at: string;
+    updated_at: string;
+    submitted_at: string | null;
+    version: number;
+  }
+  const NOTE_BASE = `SELECT n.*, u.display_name AS author_name, u.role AS author_role FROM notes n JOIN users u ON u.id = n.author_id`;
+  const amendmentsOf = db.prepare(
+    `SELECT a.id, a.body, a.created_at, u.id AS author_id, u.display_name, u.role FROM note_amendments a
+     JOIN users u ON u.id = a.author_id WHERE a.note_id = ? ORDER BY a.created_at, a.id`,
+  );
+  const toNote = (r: NoteSqlRow): Note => ({
+    id: r.id,
+    caseId: r.case_id,
+    type: r.type,
+    subject: r.subject,
+    body: r.body,
+    status: r.status,
+    author: { id: r.author_id, displayName: r.author_name, role: r.author_role },
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    submittedAt: r.submitted_at,
+    version: r.version,
+    amendments: (
+      amendmentsOf.all(r.id) as Array<{
+        id: string;
+        body: string;
+        created_at: string;
+        author_id: string;
+        display_name: string;
+        role: Role;
+      }>
+    ).map((a) => ({
+      id: a.id,
+      body: a.body,
+      createdAt: a.created_at,
+      author: { id: a.author_id, displayName: a.display_name, role: a.role },
+    })),
+  });
+
+  /** A draft belongs to its author until submitted; everyone who can see the case sees submitted notes. */
+  function getNote(id: string, me: User): Note {
+    const r = db.prepare(`${NOTE_BASE} WHERE n.id = ?`).get(id) as NoteSqlRow | undefined;
+    if (!r || (r.status === 'draft' && r.author_id !== me.id)) throw notFound(`Note ${id}`);
+    return toNote(r);
+  }
+
+  function listNotes(caseId: string, q: NoteQuery, me: User) {
+    const where = ['n.case_id = @caseId', `(n.status = 'submitted' OR n.author_id = @me)`];
+    const params: Record<string, unknown> = { caseId, me: me.id };
+    const types = csv(
+      q.type,
+      ['phone_contact', 'appointment_coordination', 'general_update', 'follow_up_attempt', 'administrative'] as const,
+      'type',
+    );
+    if (types.length) where.push(`n.type IN (${types.map((t) => `'${t}'`).join(',')})`);
+    const whereSql = `WHERE ${where.join(' AND ')}`;
+    const page = q.page ?? 1;
+    const pageSize = q.pageSize ?? 50;
+    const total = (db.prepare(`SELECT count(*) AS n FROM notes n ${whereSql}`).get(params) as { n: number }).n;
+    // Drafts first (they need finishing), then newest first.
+    const rows = db
+      .prepare(
+        `${NOTE_BASE} ${whereSql} ORDER BY n.status = 'submitted', COALESCE(n.submitted_at, n.updated_at) DESC, n.id DESC LIMIT @limit OFFSET @offset`,
+      )
+      .all({ ...params, limit: pageSize, offset: (page - 1) * pageSize }) as NoteSqlRow[];
+    return { items: rows.map(toNote), total, page, pageSize };
+  }
+
+  function createNote(input: NoteCreate, me: User, now: string, today: DateOnly): Note {
+    return db.transaction(() => {
+      const c = assertCanWriteCase(me, input.caseId, today);
+      if (c.status === 'closed') throw invalid('This case is closed. Reopen it before adding notes.');
+      const subject = input.subject.trim();
+      const body = input.body.trim();
+      if (!subject) throw invalid('Enter a subject.', { subject: 'Required' });
+      if (!body) throw invalid('Enter the note.', { body: 'Required' });
+      const id = nextId(db, 'note', 'NTE-', 6);
+      const submit = input.submit === true;
+      db.prepare(
+        `INSERT INTO notes(id, case_id, author_id, type, subject, body, status, created_at, updated_at, submitted_at, version)
+         VALUES (?,?,?,?,?,?,?,?,?,?,1)`,
+      ).run(
+        id,
+        input.caseId,
+        me.id,
+        input.type,
+        subject,
+        body,
+        submit ? 'submitted' : 'draft',
+        now,
+        now,
+        submit ? now : null,
+      );
+      recordEvent(
+        input.caseId,
+        submit ? 'note_submitted' : 'note_drafted',
+        me,
+        now,
+        'note',
+        id,
+        `${submit ? 'Note submitted' : 'Note draft saved'}: ${subject}`,
+      );
+      return getNote(id, me);
+    })();
+  }
+
+  function updateNote(id: string, patch: NotePatch, me: User, now: string, today: DateOnly): Note {
+    return db.transaction(() => {
+      const before = getNote(id, me);
+      assertCanWriteCase(me, before.caseId, today);
+      if (before.status === 'submitted') throw invalid('Submitted notes can’t be changed. Add an amendment instead.');
+      if (before.author.id !== me.id) throw forbidden('Only the author can change a draft.');
+      if (patch.version !== before.version) throw conflict(before);
+      const next = {
+        type: patch.type ?? before.type,
+        subject: patch.subject !== undefined ? patch.subject.trim() : before.subject,
+        body: patch.body !== undefined ? patch.body.trim() : before.body,
+      };
+      if (!next.subject) throw invalid('Enter a subject.', { subject: 'Required' });
+      if (!next.body) throw invalid('Enter the note.', { body: 'Required' });
+      const submit = patch.status === 'submitted';
+      db.prepare(
+        `UPDATE notes SET type=?, subject=?, body=?, status=?, submitted_at=?, updated_at=?, version=version+1 WHERE id=? AND version=?`,
+      ).run(
+        next.type,
+        next.subject,
+        next.body,
+        submit ? 'submitted' : 'draft',
+        submit ? now : null,
+        now,
+        id,
+        before.version,
+      );
+      recordEvent(
+        before.caseId,
+        submit ? 'note_submitted' : 'note_draft_updated',
+        me,
+        now,
+        'note',
+        id,
+        `${submit ? 'Note submitted' : 'Note draft updated'}: ${next.subject}`,
+      );
+      return getNote(id, me);
+    })();
+  }
+
+  function amendNote(id: string, input: NoteAmendmentCreate, me: User, now: string, today: DateOnly): Note {
+    return db.transaction(() => {
+      const note = getNote(id, me);
+      assertCanWriteCase(me, note.caseId, today);
+      if (note.status !== 'submitted')
+        throw invalid('Drafts can be edited directly; amendments are for submitted notes.');
+      const body = input.body.trim();
+      if (!body) throw invalid('Enter the amendment.', { body: 'Required' });
+      db.prepare('INSERT INTO note_amendments(id, note_id, author_id, body, created_at) VALUES (?,?,?,?,?)').run(
+        nextId(db, 'amendment', 'AMD-', 6),
+        id,
+        me.id,
+        body,
+        now,
+      );
+      recordEvent(note.caseId, 'note_amended', me, now, 'note', id, `Note amended: ${note.subject}`);
+      return getNote(id, me);
+    })();
+  }
+
   // ---------- activity ----------
   function listActivity(opts: { caseId?: string; assignee?: string; team?: string; page: number; pageSize: number }) {
     const where: string[] = [];
@@ -630,6 +815,11 @@ export function createRepo(db: Db) {
     listTasks,
     createTask,
     updateTask,
+    getNote,
+    listNotes,
+    createNote,
+    updateNote,
+    amendNote,
     listActivity,
     dashboard,
   };

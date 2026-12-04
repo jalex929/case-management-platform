@@ -53,6 +53,7 @@ export class MemberWorkspace {
   protected readonly sections = [
     { path: 'overview', label: 'Overview' },
     { path: 'tasks', label: 'Tasks' },
+    { path: 'notes', label: 'Notes' },
     { path: 'activity', label: 'Activity' },
   ];
 

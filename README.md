@@ -14,7 +14,8 @@ A case manager has three questions all day: _what needs me now_, _what's going o
 
 - **Dashboard:** active cases, cases that need attention, overdue tasks and upcoming follow-ups. "Needs attention" comes from named operational rules (such as "has an overdue task"), never from a risk score.
 - **Case queue:** search by name or ID, filter by assignee, status, priority and overdue work, sort, and page. Everything runs on the server, and the filters live in the URL.
-- **Member workspace:** summary, open tasks and recent activity, with Overview, Tasks and Activity tabs.
+- **Member workspace:** summary, open tasks, the latest note and recent activity, with Overview, Tasks, Notes and Activity tabs. An on-hold case says why in its header.
+- **Case notes:** five note types (phone contact, appointment coordination, general update, follow-up attempt, administrative). Save a draft that only you can see, finish it later, then submit. Submitted notes never change; a correction is added as an amendment under the note. Every case is seeded with its story: intake, the service being coordinated, contact attempts, and why it's on hold or closed.
 - **Follow-up in a few keystrokes:** quick due dates, the assignee filled in, and an error summary that links to each field that needs fixing.
 - **A department, not a list of users:** a director leads two teams (Community Support and Care Transitions), each with a supervisor, case managers and a caseload target. The Team page shows the reporting lines and who can do what.
 - **A dashboard for each role:** a case manager sees their caseload and their team (who they report to, their teammates). A supervisor sees their team's workload by case manager against the target, plus unassigned cases. The director sees both teams side by side.
@@ -120,12 +121,12 @@ The project's agent rules ([CLAUDE.md](CLAUDE.md)) also forbid:
 
 ## Status and next
 
-**Milestone 1 is built:** the dashboard, queue, member workspace, my tasks, settings and the follow-up flow.
+**Built:** the dashboard for each role, queue, member workspace, my tasks, the Team page, settings, the follow-up flow, and case notes with drafts and amendments.
 
 Next:
 
-1. A member view as a fourth role: their plan and next step in plain language ([concept](docs/design/flows.html)).
-2. Notes and the full activity history.
+1. An AI summary of a case's notes, labeled as AI-generated, with hard limits on use and cost.
+2. A member view as a fourth role: their plan and next step in plain language ([concept](docs/design/flows.html)).
 3. Supervisor actions: assign unassigned cases and rebalance caseloads from the workload table.
 
 Later: assessments, care plans, a tasks page, and the manual accessibility review. The full backlog is in [docs/plan.md](docs/plan.md).

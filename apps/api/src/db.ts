@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS cases (
   status TEXT NOT NULL CHECK (status IN ('open','in_progress','on_hold','closed')),
   priority TEXT NOT NULL CHECK (priority IN ('low','normal','high')),
   summary TEXT NOT NULL,
+  hold_reason TEXT,
   opened_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 1
@@ -58,6 +59,30 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS tasks_case ON tasks(case_id);
 CREATE INDEX IF NOT EXISTS tasks_assignee ON tasks(assigned_user_id, status, due_date);
+-- Submitted notes are never edited: corrections go in note_amendments (brief: notes and activity).
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT PRIMARY KEY,
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  author_id TEXT NOT NULL REFERENCES users(id),
+  type TEXT NOT NULL CHECK (type IN ('phone_contact','appointment_coordination','general_update','follow_up_attempt','administrative')),
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('draft','submitted')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  submitted_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  CHECK ((status = 'submitted') = (submitted_at IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS notes_case ON notes(case_id, created_at);
+CREATE TABLE IF NOT EXISTS note_amendments (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL REFERENCES notes(id),
+  author_id TEXT NOT NULL REFERENCES users(id),
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS amendments_note ON note_amendments(note_id);
 CREATE TABLE IF NOT EXISTS activity_events (
   id TEXT PRIMARY KEY,
   case_id TEXT NOT NULL REFERENCES cases(id),
@@ -74,8 +99,18 @@ CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, value INTEGER NOT NU
 `;
 
 /** Bump when SCHEMA changes. The data is synthetic, so an older file is dropped and reseeded, not migrated. */
-const SCHEMA_VERSION = 2;
-const ALL_TABLES = ['activity_events', 'tasks', 'cases', 'members', 'users', 'teams', 'counters'];
+const SCHEMA_VERSION = 3;
+const ALL_TABLES = [
+  'activity_events',
+  'note_amendments',
+  'notes',
+  'tasks',
+  'cases',
+  'members',
+  'users',
+  'teams',
+  'counters',
+];
 
 export function openDb(file: string): Db {
   const db = new Database(file);

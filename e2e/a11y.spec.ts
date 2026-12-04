@@ -11,6 +11,7 @@ const SCREENS = [
   ['case queue (filtered, all)', '/cases?assignee=all&priority=high'],
   ['member overview', `/cases/${FIXTURES.busyCase.id}/overview`],
   ['member tasks', `/cases/${FIXTURES.busyCase.id}/tasks`],
+  ['member notes', `/cases/${FIXTURES.busyCase.id}/notes`],
   ['member activity', `/cases/${FIXTURES.busyCase.id}/activity`],
   ['my tasks', '/tasks?view=overdue'],
   ['team', '/team'],
