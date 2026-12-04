@@ -2,6 +2,10 @@
 # Build: install everything, build contracts + web. Run: the Fastify API with STATIC_DIR.
 FROM node:24.22.3-slim AS build
 WORKDIR /app
+# better-sqlite3 compiles from source when no prebuilt binary matches, which needs Python and a C++ toolchain.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
