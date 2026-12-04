@@ -57,3 +57,8 @@ Each entry records the date, the decision and who made it:
 - **build default:** One dashboard endpoint, scoped by role (`mine`, `team`, `organization`) with the same metrics, so the numbers roll up. The supervisor and director views swap "Upcoming follow-ups" for "Unassigned cases". A workload table shows active cases against the caseload target, with a worded "Over target" flag, not color alone.
 - **build default:** New Team page (everyone can see it): where you fit, the org chart as a nested list, and a "who can do what" table. Case pages show the owning team. The queue's default "Assigned to" follows the role: me, my team, or anyone.
 - **build default:** Schema version 2. An older local database file is dropped and reseeded (synthetic data, so no migration).
+
+## 2026-12-03: Launch on DigitalOcean
+
+- **build default:** The Docker build stage installs Python, make and g++. DigitalOcean's first build failed because better-sqlite3 13.2.0 compiled from source on `node:24.22.3-slim` and node-gyp found no Python. The runtime stage is unchanged.
+- **Jay's:** Auto-deploy on push to `main` is on, one $5/month shared container, no Function or database components.
