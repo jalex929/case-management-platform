@@ -62,3 +62,5 @@ Each entry records the date, the decision and who made it:
 
 - **build default:** The Docker build stage installs Python, make and g++. DigitalOcean's first build failed because better-sqlite3 13.2.0 compiled from source on `node:24.22.3-slim` and node-gyp found no Python. The runtime stage is unchanged.
 - **Jay's:** Auto-deploy on push to `main` is on, one $5/month shared container, no Function or database components.
+- **Jay's:** The header's role menu, avatar and name stay in the same place for every role. The profile block has a fixed width (17.5rem, sized for "Case manager · Community Support"), and a longer line is cut with an ellipsis.
+- **build default:** Timestamps add the year when it differs from the server's today, so a case last touched in December 2025 can't read as a date still to come.
