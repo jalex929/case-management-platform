@@ -7,6 +7,7 @@ import type {
   ActivityPage,
   CaseDetail,
   CaseQueuePage,
+  CaseSummary,
   CaseSort,
   DashboardSummary,
   Note,
@@ -44,6 +45,12 @@ export class CasesApi {
   }
   get(caseId: string) {
     return this.api.get<CaseDetail>(`/cases/${encodeURIComponent(caseId)}`);
+  }
+  /** AI summary of the case's submitted notes. Read-only: nothing on the case changes. */
+  summarize(caseId: string) {
+    return this.api
+      .post<CaseSummary>(`/cases/${encodeURIComponent(caseId)}/summary`, {}, 45_000) // the model can take a while
+      .pipe(asAppError());
   }
   activity(caseId: string, page = 1, pageSize = 25) {
     return this.api.get<ActivityPage>(`/cases/${encodeURIComponent(caseId)}/activity`, {

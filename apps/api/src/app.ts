@@ -12,6 +12,7 @@ import {
   CaseDetail,
   CaseQueuePage,
   CaseQueueQuery,
+  CaseSummary,
   DashboardSummary,
   Note,
   NoteAmendmentCreate,
@@ -31,6 +32,7 @@ import {
 } from 'contracts';
 import Fastify, { type FastifyError } from 'fastify';
 import { Type } from 'typebox';
+import type { Summarizer } from './ai/summary.ts';
 import { nowIso, today, type Clock } from './clock.ts';
 import { nextResetAt } from './demo.ts';
 import type { Db } from './db.ts';
@@ -54,6 +56,10 @@ export interface AppOptions {
   demoResetMinutes?: number;
   /** Serve the built Angular app from this folder, with the SPA fallback (production, one service). */
   staticDir?: string;
+  /** AI summary of a case's notes. Unset (no API key) = the endpoint answers 503. */
+  summarizer?: Summarizer;
+  /** Behind a proxy (DigitalOcean): read the visitor's IP from X-Forwarded-For for rate limits. */
+  trustProxy?: boolean;
 }
 
 const errors = (...codes: number[]) => Object.fromEntries(codes.map((c) => [c, ApiError]));
@@ -68,6 +74,7 @@ const Paging = Type.Object({
 export async function buildApp(opts: AppOptions) {
   const app = Fastify({
     logger: opts.logger ? { level: 'info', redact: ['req.headers.cookie'] } : false,
+    trustProxy: opts.trustProxy ?? false,
     ajv: { plugins: [ajvFormats as never] },
   }).withTypeProvider<TypeBoxTypeProvider>();
   const repo = createRepo(opts.db);
@@ -303,6 +310,18 @@ export async function buildApp(opts: AppOptions) {
     async (req, reply) => {
       const { now, today: t } = ctx();
       return reply.status(201).send(repo.amendNote(req.params.noteId, req.body, req.user, now, t));
+    },
+  );
+
+  app.post(
+    '/api/cases/:caseId/summary',
+    { schema: { params: CaseParams, response: { 200: CaseSummary, ...errors(400, 401, 404, 429, 502, 503) } } },
+    async (req) => {
+      const c = repo.getCase(req.params.caseId, ctx().today);
+      if (!opts.summarizer) throw new HttpError(503, 'unavailable', 'AI summaries are not set up on this server.');
+      const notes = repo.listNotes(c.id, { pageSize: 100 }, req.user).items;
+      const out = await opts.summarizer.summarize(c, notes, req.ip, new Date());
+      return { caseId: c.id, ...out };
     },
   );
 

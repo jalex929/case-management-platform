@@ -64,6 +64,8 @@ export function toAppError(err: unknown): AppError {
           current: body.current,
         };
     }
+    // 429, 502 and 503 carry a safe message (rate limits, the AI service being down): show it.
+    if ([429, 502, 503].includes(err.status) && message) return { kind: 'server', message };
   }
   return { kind: 'server', message: 'Something went wrong on our side. Try again.' };
 }
@@ -106,8 +108,8 @@ export class ApiClient {
       .pipe(timeout(REQUEST_TIMEOUT_MS));
   }
 
-  post<T>(path: string, body: unknown): Observable<T> {
-    return this.http.post<T>(`/api${path}`, body).pipe(timeout(REQUEST_TIMEOUT_MS));
+  post<T>(path: string, body: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Observable<T> {
+    return this.http.post<T>(`/api${path}`, body).pipe(timeout(timeoutMs));
   }
 
   patch<T>(path: string, body: unknown): Observable<T> {

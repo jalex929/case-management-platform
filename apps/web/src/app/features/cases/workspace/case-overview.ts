@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../../design-system/states'
 import { LABELS } from 'contracts/web';
 import { DatePipe, RelativeDuePipe, TimestampPipe } from '../../../shared/dates';
 import { CasesApi, NotesApi, TasksApi } from '../../data-access';
+import { CaseAiSummary } from './case-ai-summary';
 import { CaseContext } from './case-context';
 import { TimelineItem } from './timeline-item';
 
@@ -19,6 +20,7 @@ const CONTACT = { phone: 'Phone', email: 'Email', text: 'Text message', mail: 'M
   selector: 'app-case-overview',
   imports: [
     RouterLink,
+    CaseAiSummary,
     Flag,
     EmptyState,
     ErrorState,
@@ -83,6 +85,8 @@ const CONTACT = { phone: 'Phone', email: 'Email', text: 'Text message', mail: 'M
           <ds-skeleton [lines]="4" />
         }
       </section>
+
+      <app-case-ai-summary class="wide" />
 
       <section class="card panel wide" aria-labelledby="latest-note-h">
         <div class="panel-head">

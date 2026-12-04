@@ -61,6 +61,8 @@ export const ApiError = Type.Object({
     Type.Literal('forbidden'),
     Type.Literal('not_found'),
     Type.Literal('conflict'),
+    Type.Literal('rate_limited'),
+    Type.Literal('unavailable'),
     Type.Literal('internal'),
   ]),
   message: Type.String({ description: 'Safe and human-readable. Never a stack trace.' }),
@@ -254,6 +256,15 @@ export const Note = Type.Object({
   amendments: Type.Array(NoteAmendment),
 });
 
+/** An AI-generated summary of a case's submitted notes. Never saved to the case record. */
+export const CaseSummary = Type.Object({
+  caseId: Type.String(),
+  summary: Type.String(),
+  noteCount: Type.Integer({ description: 'How many submitted notes the summary was written from.' }),
+  generatedAt: Timestamp(),
+  model: Type.String(),
+});
+
 export const NoteCreate = Type.Object(
   {
     caseId: Type.String(),
@@ -381,6 +392,7 @@ export type NoteType = Static<typeof NoteType>;
 export type NoteStatus = Static<typeof NoteStatus>;
 export type NoteAmendment = Static<typeof NoteAmendment>;
 export type Note = Static<typeof Note>;
+export type CaseSummary = Static<typeof CaseSummary>;
 export type NoteCreate = Static<typeof NoteCreate>;
 export type NotePatch = Static<typeof NotePatch>;
 export type NoteAmendmentCreate = Static<typeof NoteAmendmentCreate>;
