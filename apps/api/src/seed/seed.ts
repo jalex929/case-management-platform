@@ -92,17 +92,65 @@ const SUMMARIES = [
   'Checking in after a change in daily living support needs.',
   'Confirming enrollment paperwork with the member.',
 ];
-const TASK_TITLES = [
-  'Call member to confirm appointment',
-  'Follow up on transportation request',
-  'Send updated contact form',
-  'Confirm home visit schedule',
-  'Check referral status with community partner',
-  'Second contact attempt',
-  'Review appointment coordination notes',
-  'Mail appointment reminder letter',
-  'Verify preferred contact method',
-];
+/** Tasks that fit each case's story (the same stories its notes tell). */
+const TASKS_BY_SUMMARY: Record<string, string[]> = {
+  'Coordinating transportation for recurring appointments.': [
+    'Follow up on transportation request',
+    'Confirm return ride times in writing',
+    'Call member the evening before the next ride',
+    'Review ride log with member',
+    'Call member to confirm appointment',
+  ],
+  'Recently moved; updating contact details and appointment schedule.': [
+    'Send updated contact form',
+    'Confirm new address with scheduling offices',
+    'Ask about closer appointment locations',
+    'Mail appointment reminder letter',
+    'Call member to confirm appointment',
+  ],
+  'Follow-up on referral to community support services.': [
+    'Check referral status with community partner',
+    'Arrange a ride for the first program visit',
+    'Confirm intake call date',
+    'Second contact attempt',
+    'Call member after the first program visit',
+  ],
+  'Arranging home support visits and confirming schedule.': [
+    'Confirm home visit schedule',
+    'Ask agency to introduce the new support worker',
+    'Confirm agency contact number with member',
+    'Call member after the first visit',
+    'Mail updated visit schedule',
+  ],
+  'Reviewing communication preferences after missed contacts.': [
+    'Verify preferred contact method',
+    'Second contact attempt',
+    'Send text with office callback hours',
+    'Update contact preferences in the case file',
+    'Mail letter asking member to call the office',
+  ],
+  'Supporting appointment coordination across two providers.': [
+    'Call member to confirm appointment',
+    'Confirm records arrived at Riverside',
+    'Book the next pair of visits',
+    'Review appointment coordination notes',
+    'Text appointment reminder the day before',
+  ],
+  'Checking in after a change in daily living support needs.': [
+    'Follow up on errand program application',
+    'Second contact attempt',
+    'Share grocery delivery options with member',
+    'Check bus route change with transit office',
+    'Call member to confirm first errand visit',
+  ],
+  'Confirming enrollment paperwork with the member.': [
+    'Check whether signed pages arrived',
+    'Mail corrected page for member to date',
+    'Send reminder letter with prepaid envelope',
+    'Second contact attempt',
+    'Confirm enrollment is complete',
+  ],
+};
 
 /** The department: a director, and two teams that each serve a different group of members. */
 export const ORGANIZATION = { name: 'Care Management department', directorId: 'USR-adm-novak' } as const;
@@ -277,11 +325,13 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
       const p = rand();
       const priority = p < 0.2 ? 'high' : p < 0.8 ? 'normal' : 'low';
       const opener = assignee ?? team.supervisorId;
-      insCase.run(caseId, memberId, team.id, assignee, status, priority, pick(SUMMARIES), opened, opened);
+      const summary = pick(SUMMARIES);
+      insCase.run(caseId, memberId, team.id, assignee, status, priority, summary, opened, opened);
       event(caseId, 'case_opened', team.supervisorId, opened, 'case', caseId, `Case opened for ${first} ${last}`);
 
       // Edge cases on purpose: some active cases have no tasks (empty states).
       const taskCount = status === 'closed' ? int(1, 3) : rand() < 0.12 ? 0 : int(1, 5);
+      const usedTitles = new Set<string>();
       for (let t = 0; t < taskCount; t++) {
         const taskId = nextId(db, 'task', 'TSK-', 6);
         const createdDate = addDays(
@@ -305,7 +355,12 @@ export function seed(db: Db, opts: { now: Date; today: DateOnly; seed?: number }
         const completedAt =
           tStatus === 'completed' ? at(due < opts.today ? due : addDays(opts.today, -1), int(15, 22)) : null;
         const completedSafe = completedAt && completedAt < created ? created : completedAt;
-        const title = pick(TASK_TITLES);
+        // Never the same task twice on one case: the next unused title from a random start.
+        const titles = TASKS_BY_SUMMARY[summary]!;
+        let ti = Math.floor(rand() * titles.length);
+        while (usedTitles.has(titles[ti]!)) ti = (ti + 1) % titles.length;
+        const title = titles[ti]!;
+        usedTitles.add(title);
         insTask.run(
           taskId,
           caseId,

@@ -156,7 +156,7 @@ const GENERIC: Template[] = [
   {
     type: 'follow_up_attempt',
     subject: 'No answer, will try again',
-    body: 'Called {first} at the preferred number. No answer and no voicemail set up. Will try again at a different time of day.',
+    body: 'Called {first} at the number on file. No answer. Will try again at a different time of day.',
   },
   {
     type: 'phone_contact',
@@ -170,40 +170,76 @@ const GENERIC: Template[] = [
   },
 ];
 
-/** Why a case is paused. Each is also written up as the note that put the case on hold. */
-const HOLDS = [
+type Hold = {
+  reason: string;
+  body: string;
+  /** The story stops after this many theme notes, so the hold follows on from what happened. */
+  upTo?: number;
+};
+
+/** Why a case is paused, matched to its story. Each is also the note that put the case on hold. */
+const HOLD_BY_SUMMARY: Record<string, Hold> = {
+  'Coordinating transportation for recurring appointments.': {
+    reason: 'Waiting for the ride provider to finish switching vendors.',
+    body: "Lakeshore Ride Share is moving {first}'s standing order to a new vendor and can't book rides until that's done, in about three weeks. Pausing the case until then.",
+  },
+  'Recently moved; updating contact details and appointment schedule.': {
+    reason: 'Member asked to pause outreach while settling into the new home.',
+    body: '{first} asked for a two-week break from calls while settling into the new apartment. Will reach out after that.',
+  },
+  'Follow-up on referral to community support services.': {
+    reason: "On the community center's waitlist for the Thursday program.",
+    body: 'Harbor Street Community Center told us the Thursday program is full until January and put {first} on its waitlist. Pausing until they call with a start date.',
+    upTo: 2,
+  },
+  'Arranging home support visits and confirming schedule.': {
+    reason: "Waiting for the agency to assign a support worker in the member's area.",
+    body: "Brightway Home Services has no support worker covering {first}'s area until next month. Pausing new visits; the agency will call when a worker is assigned.",
+  },
+  'Supporting appointment coordination across two providers.': {
+    reason: 'Waiting for Riverside Family Practice to confirm its next opening.',
+    body: 'Riverside Family Practice has no openings until next month and will call back with a date. Pausing until both visits can be booked on the same day.',
+  },
+  'Checking in after a change in daily living support needs.': {
+    reason: "Waiting for the errand program's first visit date.",
+    body: 'The Meadowlark Errand Program has a three-week wait for new members. Pausing until they call {first} with a first visit date.',
+  },
+  'Confirming enrollment paperwork with the member.': {
+    reason: 'Waiting for signed paperwork to come back by mail.',
+    body: "Enrollment can't be finished until every signed page is back. Sent {first} a reminder letter with a new prepaid envelope.",
+  },
+};
+
+/** Personal reasons, true of any case. */
+const PERSONAL_HOLDS: Hold[] = [
   {
     reason: 'Member is staying with family out of state until mid-January.',
     body: '{first} is staying with family out of state until mid-January and asked us to pause scheduling. Agreed to check in by text every two weeks and restart planning when {first} is back.',
   },
   {
-    reason: "Waiting on the ride provider's eligibility decision.",
-    body: 'The ride provider needs to confirm eligibility before booking any trips. They expect to decide within three weeks. Pausing the case until then.',
-  },
-  {
-    reason: 'Member asked to pause outreach while settling into a new home.',
-    body: '{first} asked for a two-week break from calls while settling into the new apartment. Will reach out after that.',
-  },
-  {
-    reason: "On the community partner's waitlist for an opening.",
-    body: 'Harbor Street Community Center has no openings this month and placed {first} on the waitlist. Pausing until they call with a start date.',
-  },
-  {
-    reason: 'Waiting for signed paperwork to come back by mail.',
-    body: 'Nothing more can be scheduled until the signed forms come back. Sent a reminder letter with a new prepaid envelope.',
-  },
-  {
-    reason: 'Member is in a short hospital stay; Care Transitions resumes after discharge.',
-    body: "{first}'s family let us know about a short hospital stay. Pausing home visits; the hospital's discharge planner will contact us before {first} goes home.",
+    reason: 'Member is in a short hospital stay; planning resumes after discharge.',
+    body: "{first}'s family let us know about a short hospital stay. Pausing scheduling; the hospital's discharge planner will contact us before {first} goes home.",
   },
 ];
 
-const AMENDMENTS = [
-  'Correction: the appointment is at 2:30 PM, not 2:00 PM.',
-  'Correction: the call was on the mobile number, not the home number.',
-  'Adding: {first} also asked for written copies of the schedule by mail.',
-  'Correction: the provider is the Eastside location, not Northgate.',
-];
+/** A correction that fits the first note of each story, shown as an amendment under it. */
+const AMENDMENT_BY_SUMMARY: Record<string, string> = {
+  'Coordinating transportation for recurring appointments.':
+    'Correction: the pickup window is 8:00 to 8:30 AM, not 8:30 to 9:00 AM.',
+  'Recently moved; updating contact details and appointment schedule.':
+    'Adding: {first} asked that all mail now go to the new address only.',
+  'Follow-up on referral to community support services.':
+    'Adding: the center asked that {first} bring a photo ID to the intake visit.',
+  'Arranging home support visits and confirming schedule.':
+    'Correction: the Thursday visit is 1 to 3 PM, not 10 AM to noon.',
+  'Reviewing communication preferences after missed contacts.':
+    'Correction: the call was to the mobile number, not the home number.',
+  'Supporting appointment coordination across two providers.':
+    'Correction: the next pair of visits is three hours apart, not two.',
+  'Checking in after a change in daily living support needs.':
+    "Adding: {first}'s pharmacy is also on the old bus route.",
+  'Confirming enrollment paperwork with the member.': 'Correction: three pages need a signature, not two.',
+};
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -245,6 +281,9 @@ export function seedNotes(db: Db, opts: { now: Date; today: DateOnly; seed: numb
     'INSERT INTO activity_events(id, case_id, type, actor_id, occurred_at, subject_kind, subject_id, summary) VALUES (?,?,?,?,?,?,?,?)',
   );
   const setHold = db.prepare('UPDATE cases SET hold_reason = ? WHERE id = ?');
+  const setContact = db.prepare(
+    'UPDATE members SET preferred_contact_method = ? WHERE id = (SELECT member_id FROM cases WHERE id = ?)',
+  );
 
   const cases = db
     .prepare(
@@ -310,7 +349,10 @@ export function seedNotes(db: Db, opts: { now: Date; today: DateOnly; seed: numb
 
     // The story so far: 1 to 3 notes from the case's theme, plus sometimes a general one, in date order.
     const theme = BY_SUMMARY[c.summary] ?? GENERIC;
-    const count = Math.min(theme.length, int(2, 3));
+    // Choose the hold first, so the story stops where the hold follows on from it.
+    const themed = HOLD_BY_SUMMARY[c.summary];
+    const hold = c.status === 'on_hold' ? (themed && rand() < 0.65 ? themed : pick(PERSONAL_HOLDS)) : null;
+    const count = Math.min(theme.length, hold?.upTo ?? 3, int(2, 3));
     const chosen = [...theme.slice(0, count), ...(rand() < 0.35 ? [pick(GENERIC)] : [])];
     // A hold or closing note is the latest word on the case, so the story ends before it.
     const ending =
@@ -322,10 +364,11 @@ export function seedNotes(db: Db, opts: { now: Date; today: DateOnly; seed: numb
     const storySpan = ending ? Math.max(1, daysBetween(openedDate, ending) - 1) : span;
     const offsets = chosen.map(() => int(1, storySpan)).sort((a, b) => a - b);
     const written = chosen.map((t, i) => write(t, addDays(openedDate, offsets[i]!)));
+    // When the story records a new contact preference, the member's record says so too.
+    if (chosen.some((t) => t.subject === 'Member prefers texts in the afternoon')) setContact.run('text', c.id);
 
-    if (c.status === 'on_hold') {
-      const hold = pick(HOLDS);
-      setHold.run(hold.reason, c.id);
+    if (hold) {
+      setHold.run(fill(hold.reason), c.id);
       write(
         { type: 'general_update', subject: 'Case placed on hold', body: hold.body },
         ending!,
@@ -350,10 +393,11 @@ export function seedNotes(db: Db, opts: { now: Date; today: DateOnly; seed: numb
 
     // A few corrections, shown as amendments under the original note.
     const target = written[0];
-    if (target && rand() < 0.06) {
+    const correction = AMENDMENT_BY_SUMMARY[c.summary];
+    if (target && correction && rand() < 0.06) {
       const id = nextId(db, 'amendment', 'AMD-', 6);
       const when = new Date(Date.parse(target.created) + 3_600_000).toISOString();
-      insAmendment.run(id, target.id, author, fill(pick(AMENDMENTS)), when);
+      insAmendment.run(id, target.id, author, fill(correction), when);
       insEvent.run(
         nextId(db, 'event', 'EVT-', 7),
         c.id,

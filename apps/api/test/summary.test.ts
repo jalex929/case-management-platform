@@ -8,7 +8,7 @@ import { DEFAULT_USER_ID, seed } from '../src/seed/seed.ts';
 
 const clock = fixedClock('2026-12-02T15:00:00Z');
 const ME = DEFAULT_USER_ID;
-const CASE = 'CASE-00037'; // on hold, five submitted notes
+const CASE = 'CASE-00037'; // on hold
 
 let db: Db;
 let calls: { system: string; prompt: string }[];
@@ -17,6 +17,9 @@ const fake: Complete = async (input) => {
   calls.push(input);
   return { text: 'Summary text.\nNext step: wait.', model: 'claude-opus-5-5', inputTokens: 1500, outputTokens: 400 };
 };
+
+const submitted = () =>
+  (db.prepare(`SELECT count(*) n FROM notes WHERE case_id = ? AND status = 'submitted'`).get(CASE) as { n: number }).n;
 
 beforeEach(() => {
   db = openDb(':memory:');
@@ -49,7 +52,7 @@ describe('POST /api/cases/:caseId/summary', () => {
     expect(body).toMatchObject({
       caseId: CASE,
       summary: 'Summary text.\nNext step: wait.',
-      noteCount: 5,
+      noteCount: submitted(),
       model: 'claude-opus-5-5',
     });
     const { hold_reason } = db.prepare(`SELECT hold_reason FROM cases WHERE id = ?`).get(CASE) as {

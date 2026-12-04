@@ -57,6 +57,39 @@ describe('seeded notes', () => {
     expect(later.n).toBe(0);
   });
 
+  it('gives each on-hold case a reason that its own hold note explains', () => {
+    const rows = db
+      .prepare(
+        `SELECT c.hold_reason, n.body FROM cases c JOIN notes n ON n.case_id = c.id AND n.subject = 'Case placed on hold'
+         WHERE c.status = 'on_hold'`,
+      )
+      .all() as { hold_reason: string; body: string }[];
+    expect(rows.length).toBe(
+      (db.prepare(`SELECT count(*) n FROM cases WHERE status = 'on_hold'`).get() as { n: number }).n,
+    );
+    // Hold reasons tied to a provider name the same provider in the note.
+    for (const r of rows)
+      for (const org of ['Lakeshore', 'Harbor Street', 'Brightway', 'Riverside', 'Meadowlark'])
+        if (r.hold_reason.includes(org)) expect(r.body).toContain(org);
+  });
+
+  it('never repeats a task title on one case', () => {
+    const dupes = db
+      .prepare(`SELECT count(*) n FROM (SELECT case_id, title FROM tasks GROUP BY case_id, title HAVING count(*) > 1)`)
+      .get() as { n: number };
+    expect(dupes.n).toBe(0);
+  });
+
+  it('records a new contact preference on the member when a note says so', () => {
+    const mismatched = db
+      .prepare(
+        `SELECT count(*) n FROM notes n JOIN cases c ON c.id = n.case_id JOIN members m ON m.id = c.member_id
+         WHERE n.subject = 'Member prefers texts in the afternoon' AND m.preferred_contact_method != 'text'`,
+      )
+      .get() as { n: number };
+    expect(mismatched.n).toBe(0);
+  });
+
   it('never dates a note after the demo clock', () => {
     const future = db.prepare('SELECT count(*) n FROM notes WHERE created_at > ?').get(clock.now().toISOString()) as {
       n: number;

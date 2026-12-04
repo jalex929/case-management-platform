@@ -85,3 +85,11 @@ Each entry records the date, the decision and who made it:
 - **build default:** Cost caps, in order: a cache keyed by the exact notes (seeded cases are the same after every reset, so each is paid for once per server start); 5 new summaries per visitor IP per hour; an estimated $0.25 per UTC day across everyone (about $7.50 a month at the very most), worked out from the token usage each response reports; `max_tokens` 1200 and low effort. Changeable with `AI_DAILY_BUDGET_USD`.
 - **build default:** Model `claude-opus-5-5` (set with `AI_SUMMARY_MODEL`), about 1 to 2 cents a summary. `claude-haiku-5-5` would be roughly 40 times cheaper if the budget ever matters. Server-side refusal fallback is on. Provider errors become a safe message; the provider's own error text never reaches the browser.
 - **build default:** Without an API key the endpoint answers 503 and the panel says summaries aren't set up. Tests and E2E never call the model.
+
+## 2026-12-03: Seed data tells one consistent story per case
+
+- **Jay's:** "Make sure the data makes sense." Every part of a case should agree with its notes.
+- **build default:** Hold reasons come from the case's own story (the ride provider's vendor change on a transportation case, Riverside's next opening on a two-provider case), or from a personal reason that fits any case (out of state, a short hospital stay). Where a hold only makes sense partway through a story (the community center waitlist), the story stops before the later notes.
+- **build default:** Each theme has one correction that fits its first note; amendments no longer pick a random correction.
+- **build default:** Tasks come from a list for the case's theme, and no title repeats on one case. The task picker still uses one random draw per task, so members, cases and the E2E fixtures are unchanged.
+- **build default:** When a note records a new contact preference ("texts after 2 PM"), the member's preferred contact is set to text. Generic notes say "the number on file", not "the preferred number", since some members prefer mail.
