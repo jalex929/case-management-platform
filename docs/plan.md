@@ -1,6 +1,6 @@
 # Phase 0 plan
 
-Status: **proposed, awaiting Jay's review** (2026-12-02). This answers the brief's section 25. No application code is written until this plan is approved.
+Status: **approved** (2026-12-02). This answers the brief's section 25. Later decisions are in [DECISIONS.md](../DECISIONS.md).
 
 ## 1. The product in one paragraph
 
