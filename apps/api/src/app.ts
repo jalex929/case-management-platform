@@ -121,12 +121,16 @@ export async function buildApp(opts: AppOptions) {
   });
   if (opts.staticDir) {
     // Production: this one service also serves the built Angular app (same origin, so no CORS).
-    // Hashed bundles cache for a year; index.html is always revalidated so a deploy shows up at once.
+    // Hashed bundles (main-AB12CD34.js) cache for a year. Everything else, such as index.html and the
+    // favicons, is revalidated so a deploy shows up at once.
     await app.register(fastifyStatic, {
       root: opts.staticDir,
       wildcard: false,
       setHeaders: (res, path) =>
-        res.header('Cache-Control', path.endsWith('index.html') ? 'no-cache' : 'public, max-age=31536000, immutable'),
+        res.header(
+          'Cache-Control',
+          /-[A-Za-z0-9_]{6,}\.(js|css)$/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache',
+        ),
     });
   }
   app.setNotFoundHandler((req, reply) => {

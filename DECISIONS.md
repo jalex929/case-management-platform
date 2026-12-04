@@ -64,3 +64,5 @@ Each entry records the date, the decision and who made it:
 - **Jay's:** Auto-deploy on push to `main` is on, one $5/month shared container, no Function or database components.
 - **Jay's:** The header's role menu, avatar and name stay in the same place for every role. The profile block has a fixed width (17.5rem, sized for "Case manager · Community Support"), and a longer line is cut with an ellipsis.
 - **build default:** Timestamps add the year when it differs from the server's today, so a case last touched in December 2025 can't read as a date still to come.
+- **Jay's:** A better favicon. **build default:** It matches the header mark, a navy rounded square with a white "CM", as SVG with ICO and Apple touch fallbacks, and `theme-color` set to the brand navy.
+- **build default:** Only hashed bundles (`main-AB12cd34.js`) get the one-year immutable cache. Every other static file, favicons included, is revalidated, so a changed icon shows up after a deploy.

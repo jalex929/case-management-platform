@@ -87,6 +87,7 @@ describe('serving the built web app', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cmp-web-'));
     writeFileSync(join(dir, 'index.html'), '<!doctype html><title>app</title>');
     writeFileSync(join(dir, 'main-ABC123.js'), 'console.log(1)');
+    writeFileSync(join(dir, 'favicon.svg'), '<svg/>');
     const db = openDb(':memory:');
     seed(db, { now: clock.now(), today: today(clock) });
     const app = await buildApp({ db, clock, staticDir: dir });
@@ -99,6 +100,11 @@ describe('serving the built web app', () => {
     const file = await app.inject({ method: 'GET', url: '/main-ABC123.js' });
     expect(file.statusCode).toBe(200);
     expect(file.headers['cache-control']).toContain('immutable');
+
+    // Unhashed files such as favicons are revalidated, so a new icon shows up after a deploy.
+    const icon = await app.inject({ method: 'GET', url: '/favicon.svg' });
+    expect(icon.statusCode).toBe(200);
+    expect(icon.headers['cache-control']).toBe('no-cache');
 
     const miss = await app.inject({ method: 'GET', url: '/api/nope', headers: { 'x-demo-user': DEFAULT_USER_ID } });
     expect(miss.statusCode).toBe(404);
