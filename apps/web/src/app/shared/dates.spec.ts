@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, quickDueDates, relativeDue } from './dates';
+import { formatDate, formatTimestamp, quickDueDates, relativeDue } from './dates';
 
 describe('dates', () => {
+  it('adds the year to a timestamp only when it is not the current year', () => {
+    const tz = 'America/Chicago';
+    expect(formatTimestamp('2026-12-01T17:05:00Z', tz, '2026-12-03')).toBe('Dec 1, 11:05 AM');
+    expect(formatTimestamp('2025-12-13T17:44:00Z', tz, '2026-12-03')).toBe(
+      'Dec 13, 2025, 11:44 AM',
+    );
+  });
+
   it('formats a calendar date without shifting it by timezone', () => {
     expect(formatDate('2026-12-03')).toBe('Thu, Dec 3, 2026');
     expect(formatDate(null)).toBe('None');

@@ -31,15 +31,22 @@ export function relativeDue(
   return opts.overdueWord ? `${-days} days overdue` : `${-days} days ago`;
 }
 
-/** Timestamp in the demo timezone: "Dec 1, 11:05 AM". */
-export function formatTimestamp(iso: string, timeZone: string): string {
+/**
+ * Timestamp in the demo timezone: "Dec 1, 11:05 AM". The year is added when it differs from
+ * the server's today, so last year's "Dec 13" can't read as a date still to come.
+ */
+export function formatTimestamp(iso: string, timeZone: string, today?: string): string {
+  const date = new Date(iso);
+  const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone }).format(date);
+  const showYear = today !== undefined && year !== today.slice(0, 4);
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
+    ...(showYear ? { year: 'numeric' } : {}),
     hour: 'numeric',
     minute: '2-digit',
     timeZone,
-  }).format(new Date(iso));
+  }).format(date);
 }
 
 export const quickDueDates = (today: string) => [
@@ -59,7 +66,7 @@ export class DatePipe implements PipeTransform {
 export class TimestampPipe implements PipeTransform {
   private readonly session = inject(DemoSession);
   transform(value: string): string {
-    return formatTimestamp(value, this.session.timeZone());
+    return formatTimestamp(value, this.session.timeZone(), this.session.today());
   }
 }
 
