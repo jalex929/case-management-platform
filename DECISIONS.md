@@ -119,3 +119,7 @@ Each entry records the date, the decision and who made it:
 ## 2026-12-07: Assign dialog counts
 
 - **build default:** The assign dialog's "(N active)" beside each case manager now comes from the dashboard's own workload rows, so it always matches the table. It used to count from one 100-row list request, which came up short on a team with more than 100 active cases (Chris Okafor showed 21 instead of 26). An E2E test checks every name against the workload.
+
+## 2026-12-07: Favicon is the JF mark
+
+- **Jay's:** The navy "CM" favicon goes. The demo uses the same JF favicon as jayfox.design (ICO, 48px PNG and Apple touch icon from the portfolio's icon). The "CM" mark in the app header stays.
