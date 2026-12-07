@@ -12,6 +12,8 @@ export const FIXTURES = {
   otherCase: { id: 'CASE-00010', member: 'Avery Quillridge', owner: 'Chris Okafor' },
   /** A Care Transitions case: outside Pat Reyes's team. */
   otherTeamCase: { id: 'CASE-00003', member: 'Priya Cobblestone' },
+  /** The "View as: Member" persona: Dana's in-progress case with a follow-up on Dec 8. */
+  member: { id: 'MBR-00071', name: 'Owen Copperdale', firstName: 'Owen' },
 } as const;
 
 /** Press Tab until `target` has focus: proves it is reachable by keyboard, in order. */

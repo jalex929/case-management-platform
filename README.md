@@ -20,7 +20,7 @@ A case manager has three questions all day: _what needs me now_, _what's going o
 - **Follow-up in a few keystrokes:** quick due dates, the assignee filled in, and an error summary that links to each field that needs fixing.
 - **A department, not a list of users:** a director leads two teams (Community Support and Care Transitions), each with a supervisor, case managers and a caseload target. The Team page shows the reporting lines and who can do what.
 - **A dashboard for each role:** a case manager sees their caseload and their team (who they report to, their teammates). A supervisor sees their team's workload by case manager against the target, plus unassigned cases. The director sees both teams side by side.
-- **Roles enforced by the API:** a "View as" menu switches between case manager, supervisor and administrator, and the signed-in person's name, role and team show beside it. Case managers change their own cases, supervisors their team's, and the director views everything but changes nothing. A view-only screen explains why.
+- **Roles enforced by the API:** a "View as" menu switches between case manager, supervisor, administrator and member, and the signed-in person's name, role and team show beside it. Case managers change their own cases, supervisors their team's, and the director views everything but changes nothing. A view-only screen explains why. A member sees only a plain-language page about their own case; every staff endpoint answers them 403.
 
 | Supervisor: team workload                                             | Director: the department                                          | Team: reporting lines                 |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
@@ -122,11 +122,10 @@ The project's agent rules ([CLAUDE.md](CLAUDE.md)) also forbid:
 
 ## Status and next
 
-**Built:** the dashboard for each role, queue, member workspace, my tasks, the Team page, settings, the follow-up flow, and case notes with drafts and amendments, an AI summary of a case's notes, and supervisor actions: assign an unassigned case and reassign (rebalance) a case from the team workload table.
+**Built:** the dashboard for each role, queue, member workspace, my tasks, the Team page, settings, the follow-up flow, and case notes with drafts and amendments, an AI summary of a case's notes, supervisor actions (assign an unassigned case and reassign a case from the team workload table), and a member view: "View as: Member" signs in as one synthetic member, who sees their own case in plain language, read-only. The API limits a member to their own summary (403 everywhere else).
 
 Next:
 
-1. A member view as a fourth role: their plan and next step in plain language ([concept](docs/design/flows.html)).
-2. Assign and reassign from the case page and the queue too (today only from the supervisor's dashboard).
+1. Assign and reassign from the case page and the queue too (today only from the supervisor's dashboard).
 
 Later: assessments, care plans, a tasks page, and the manual accessibility review. The full backlog is in [docs/plan.md](docs/plan.md).

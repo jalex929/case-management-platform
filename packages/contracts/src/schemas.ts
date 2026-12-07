@@ -15,6 +15,9 @@ export const Role = Type.Union([
   Type.Literal('case_manager'),
   Type.Literal('supervisor'),
   Type.Literal('administrator'),
+  Type.Literal('member', {
+    description: 'A member signed in to see their own case summary. Never a staff role; staff endpoints answer 403.',
+  }),
 ]);
 export const CaseStatus = Type.Union([
   Type.Literal('open'),
@@ -269,6 +272,32 @@ export const Note = Type.Object({
 });
 
 /** An AI-generated summary of a case's submitted notes. Never saved to the case record. */
+/**
+ * What a signed-in member sees about their own case, in plain words. Deliberately small: no notes,
+ * no drafts, no task titles, no priority, no other members. Operational wording only.
+ */
+export const MemberHome = Type.Object({
+  firstName: Type.String({ description: 'Preferred name if the member has one' }),
+  caseId: Type.String(),
+  status: CaseStatus,
+  statusText: Type.String({ description: 'The case status in plain words' }),
+  holdText: Nullable(Type.String({ description: 'Why the case is paused, in plain words. Null unless on hold.' })),
+  caseManager: Nullable(Type.Object({ displayName: Type.String(), title: Type.String() })),
+  team: Type.Object({
+    name: Type.String(),
+    phone: Type.String({ description: 'Fictional demo number' }),
+    email: Type.String({ description: 'Fictional demo address' }),
+    hours: Type.String(),
+  }),
+  nextContact: Nullable(
+    Type.Object({
+      date: DateOnly({ description: 'Next date the team plans to be in touch' }),
+      text: Type.String({ description: 'What happens next, in plain words' }),
+    }),
+  ),
+  preferredContactMethod: Member.properties.preferredContactMethod,
+});
+
 export const CaseSummary = Type.Object({
   caseId: Type.String(),
   summary: Type.String(),
@@ -406,6 +435,7 @@ export type NoteStatus = Static<typeof NoteStatus>;
 export type NoteAmendment = Static<typeof NoteAmendment>;
 export type Note = Static<typeof Note>;
 export type CaseSummary = Static<typeof CaseSummary>;
+export type MemberHome = Static<typeof MemberHome>;
 export type NoteCreate = Static<typeof NoteCreate>;
 export type NotePatch = Static<typeof NotePatch>;
 export type NoteAmendmentCreate = Static<typeof NoteAmendmentCreate>;

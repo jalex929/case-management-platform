@@ -19,8 +19,9 @@ import { DatePipe } from '../../shared/dates';
       </p>
       <p>
         <strong>Sign-in is simulated.</strong> Use the “View as” menu to see the app as a case
-        manager, a supervisor or an administrator; your name and role show beside it. The API still
-        checks permissions on every change, the way a real backend must.
+        manager, a supervisor, an administrator or a member; your name and role show beside it. A
+        member sees only a plain-language summary of their own case. The API still checks
+        permissions on every request, the way a real backend must.
       </p>
       @if (session.demoReset(); as reset) {
         <p>

@@ -11,6 +11,7 @@ import type {
   CaseSummary,
   CaseSort,
   DashboardSummary,
+  MemberHome,
   Note,
   NoteCreate,
   NotePage,
@@ -76,6 +77,15 @@ export class DashboardApi {
   private readonly api = inject(ApiClient);
   summary() {
     return this.api.get<DashboardSummary>('/dashboard/summary');
+  }
+}
+
+/** The member view: a signed-in member's own case. The only endpoint a member may call. */
+@Injectable({ providedIn: 'root' })
+export class MemberApi {
+  private readonly api = inject(ApiClient);
+  home() {
+    return this.api.get<MemberHome>('/member/home');
   }
 }
 

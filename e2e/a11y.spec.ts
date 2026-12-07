@@ -26,14 +26,15 @@ for (const [name, url] of SCREENS) {
   });
 }
 
-for (const [role, userId] of [
-  ['supervisor', 'USR-sup-reyes'],
-  ['director', 'USR-adm-novak'],
+for (const [role, userId, home] of [
+  ['supervisor', 'USR-sup-reyes', '/dashboard'],
+  ['director', 'USR-adm-novak', '/dashboard'],
+  ['member', FIXTURES.member.id, '/my-case'],
 ] as const) {
-  test(`no axe violations: ${role} dashboard`, async ({ page }) => {
+  test(`no axe violations: ${role} home page`, async ({ page }) => {
     await page.goto('/settings');
     await page.evaluate((id) => localStorage.setItem('cmp.demoUserId', id), userId);
-    await page.goto('/dashboard');
+    await page.goto(home);
     await settled(page);
     expect(await axe(page)).toEqual([]);
     await page.evaluate(() => localStorage.removeItem('cmp.demoUserId'));

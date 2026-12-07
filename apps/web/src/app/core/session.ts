@@ -12,6 +12,8 @@ export const DEMO_PERSONAS = {
   case_manager: 'USR-cm-alvarez',
   supervisor: 'USR-sup-reyes',
   administrator: 'USR-adm-novak',
+  /** A seeded synthetic member (Owen Copperdale); same id as DEMO_MEMBER_ID in the API seed. */
+  member: 'MBR-00071',
 } as const satisfies Record<User['role'], string>;
 const PERSONA_IDS: readonly string[] = Object.values(DEMO_PERSONAS);
 
@@ -32,7 +34,15 @@ export class DemoSession {
   readonly timeZone = signal<string>('America/Chicago');
   /** Set when this is the shared public demo, whose data resets on a schedule. */
   readonly demoReset = signal<{ resetEveryMinutes: number; nextResetAt: string } | null>(null);
-  readonly user = computed(() => this.users().find((u) => u.id === this.userId()) ?? null);
+  /** The signed-in member, when viewing as a member (members are not in the staff list). */
+  private readonly memberUser = signal<StaffMember | null>(null);
+  /** Known from the stored choice before anything loads, so guards and nav never flash staff pages. */
+  readonly isMember = computed(() => this.userId() === DEMO_PERSONAS.member);
+  readonly user = computed(
+    () =>
+      this.users().find((u) => u.id === this.userId()) ??
+      (this.isMember() && this.memberUser()?.id === this.userId() ? this.memberUser() : null),
+  );
   readonly teams = computed<Team[]>(() => this.organization()?.teams ?? []);
   /** The signed-in user's team (null for the director). */
   readonly myTeam = computed(() => this.teamById(this.user()?.teamId ?? null));
@@ -60,7 +70,8 @@ export class DemoSession {
       this.timeZone.set(ctx.timeZone);
       this.demoReset.set(ctx.demo ?? null);
       // Older visits may have stored any user; the menu now offers one person per role.
-      if (!PERSONA_IDS.includes(this.userId()) || !users.some((u) => u.id === this.userId()))
+      if (this.isMember()) this.loadMember();
+      else if (!PERSONA_IDS.includes(this.userId()) || !users.some((u) => u.id === this.userId()))
         this.switchUser(DEFAULT_DEMO_USER);
     } catch {
       // The shell shows a connection error; individual pages offer Retry.
@@ -74,7 +85,16 @@ export class DemoSession {
     } catch {
       /* storage unavailable: the choice lasts for this tab only */
     }
+    if (this.isMember()) this.loadMember();
     this.dataChanged();
+  }
+
+  /** The member's name for the header profile (role 'member', no job title or team). */
+  private loadMember(): void {
+    this.api.get<User>('/me').subscribe({
+      next: (me) => this.memberUser.set({ ...me, title: 'Member', teamId: null }),
+      error: () => this.memberUser.set(null),
+    });
   }
 
   teamById(id: string | null): Team | null {
@@ -86,7 +106,7 @@ export class DemoSession {
   }
 
   managerOf(u: StaffMember | null): StaffMember | null {
-    if (!u || u.role === 'administrator') return null;
+    if (!u || u.role === 'administrator' || u.role === 'member') return null;
     if (u.role === 'supervisor') return this.person(this.organization()?.directorId);
     return this.person(this.teamById(u.teamId)?.supervisorId);
   }

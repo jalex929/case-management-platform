@@ -26,6 +26,7 @@ import {
   type DateOnly,
   type Organization,
   type Priority,
+  type MemberHome,
   type Role,
   type TaskCreate,
   type TaskPatch,
@@ -41,6 +42,7 @@ import {
 } from 'contracts';
 import { nextId, type Db } from './db.ts';
 import { conflict, forbidden, invalid, notFound } from './errors.ts';
+import { toMemberHome } from './member-home.ts';
 
 const ACTIVE = `status IN ('open','in_progress')`;
 
@@ -172,6 +174,42 @@ export function createRepo(db: Db) {
 
   function getUser(id: string): User | undefined {
     return userById.get(id) as User | undefined;
+  }
+
+  /** A member signing in to the member view: their own id, their name, the member role. */
+  function getMemberUser(id: string): User | undefined {
+    const r = db.prepare('SELECT id, first_name, last_name, preferred_name FROM members WHERE id = ?').get(id) as
+      { id: string; first_name: string; last_name: string; preferred_name: string | null } | undefined;
+    return r ? { id: r.id, displayName: displayName(r), role: 'member' } : undefined;
+  }
+
+  /** The member's own case in plain words. Their most recent case if they have more than one. */
+  function memberHome(memberId: string, today: DateOnly): MemberHome {
+    const c = db.prepare('SELECT id FROM cases WHERE member_id = ? ORDER BY opened_at DESC LIMIT 1').get(memberId) as
+      { id: string } | undefined;
+    const r = c ? caseRow(c.id, today) : undefined;
+    if (!r) throw notFound('Your case');
+    const cm = r.assigned_user_id
+      ? (db.prepare('SELECT display_name AS displayName, title FROM users WHERE id = ?').get(r.assigned_user_id) as {
+          displayName: string;
+          title: string;
+        })
+      : null;
+    const next = db
+      .prepare(
+        `SELECT MIN(due_date) AS d FROM tasks WHERE case_id = ? AND ${ACTIVE} AND due_date IS NOT NULL AND due_date >= ?`,
+      )
+      .get(r.id, today) as { d: string | null };
+    return toMemberHome({
+      caseId: r.id,
+      firstName: r.preferred_name ?? r.first_name,
+      status: r.status,
+      holdReason: r.hold_reason,
+      caseManager: cm,
+      team: { id: r.team_id, name: r.team_name },
+      nextDate: next.d,
+      preferredContactMethod: r.preferred_contact_method,
+    });
   }
 
   /** Everyone in the department, director first, then supervisors, then case managers. */
@@ -856,6 +894,8 @@ export function createRepo(db: Db) {
 
   return {
     getUser,
+    getMemberUser,
+    memberHome,
     listUsers,
     listTeams,
     getOrganization,
