@@ -23,6 +23,28 @@ export async function tabTo(page: Page, target: Locator, max = 80) {
   throw new Error(`Could not reach ${target} with the keyboard in ${max} Tab presses`);
 }
 
+/** Press an arrow key until `target` has focus (only the active tab is in the Tab order). */
+export async function arrowTo(page: Page, target: Locator, key = 'ArrowRight', max = 10) {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press(key);
+  }
+  throw new Error(`Could not reach ${target} with ${key} in ${max} presses`);
+}
+
+/** Open a case section (Overview, Tasks, Notes, Activity) using only the keyboard. */
+export async function openSection(page: Page, name: string) {
+  const sections = page.getByRole('tablist', { name: 'Case sections' });
+  const active = sections.getByRole('tab', { selected: true });
+  const tab = sections.getByRole('tab', { name });
+  const order = (await sections.getByRole('tab').allInnerTexts()).map((t) => t.trim());
+  const current = (await active.innerText()).trim();
+  await tabTo(page, active);
+  await arrowTo(page, tab, order.indexOf(name) >= order.indexOf(current) ? 'ArrowRight' : 'ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
 /** Wait until the app has rendered data (no skeletons, no busy tables). */
 export async function settled(page: Page) {
   await page.waitForLoadState('networkidle');

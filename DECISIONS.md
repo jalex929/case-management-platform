@@ -93,3 +93,7 @@ Each entry records the date, the decision and who made it:
 - **build default:** Each theme has one correction that fits its first note; amendments no longer pick a random correction.
 - **build default:** Tasks come from a list for the case's theme, and no title repeats on one case. The task picker still uses one random draw per task, so members, cases and the E2E fixtures are unchanged.
 - **build default:** When a note records a new contact preference ("texts after 2 PM"), the member's preferred contact is set to text. Generic notes say "the number on file", not "the preferred number", since some members prefer mail.
+
+## 2026-12-07: Milestone 2 journey test
+
+- **build default:** The contact-attempt journey E2E test (`e2e/notes.spec.ts`) uses only the keyboard: it opens the case from the queue, moves between case sections with the tab list's arrow keys, picks "Follow-up attempt" by typing in the open Type list, submits, checks the announcement and the activity timeline, then refreshes. Two helpers, `arrowTo` and `openSection`, live in `e2e/helpers.ts`.

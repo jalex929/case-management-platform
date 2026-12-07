@@ -1,11 +1,33 @@
 import { expect, test } from '@playwright/test';
-import { axe, FIXTURES, settled, tabTo } from './helpers';
+import { axe, FIXTURES, openSection, settled, tabTo } from './helpers';
 
 const announcer = '.cdk-live-announcer-element';
 
+/**
+ * Milestone 2's primary journey, keyboard only (no clicks or fills): open the case from the
+ * queue, log a contact-attempt note, hear it announced, see it in the timeline, and refresh.
+ */
 test('a case manager documents a contact attempt with the keyboard, and it shows everywhere', async ({ page }) => {
-  const { id } = FIXTURES.emptyCase;
-  await page.goto(`/cases/${id}/notes`);
+  const { id, member } = FIXTURES.emptyCase;
+  const subject = 'Voicemail about Thursday ride';
+  await page.goto('/cases');
+  await settled(page);
+
+  // Open the case from the queue.
+  const search = page.getByRole('searchbox', { name: 'Search by member name or ID' });
+  await tabTo(page, search);
+  await page.keyboard.type(member);
+  await page.keyboard.press('Enter');
+  const memberLink = page.getByRole('row', { name: new RegExp(member) }).getByRole('link', { name: member });
+  await tabTo(page, memberLink);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/cases/${id}/overview`));
+  await expect(page.getByRole('heading', { level: 1, name: member })).toBeFocused();
+  await settled(page);
+
+  // Notes section via the tab list's arrow keys.
+  await openSection(page, 'Notes');
+  await expect(page).toHaveURL(new RegExp(`/cases/${id}/notes`));
   await settled(page);
 
   const newNote = page.getByRole('button', { name: 'New note' });
@@ -14,26 +36,48 @@ test('a case manager documents a contact attempt with the keyboard, and it shows
   const dialog = page.getByRole('dialog', { name: 'New note' });
   await expect(dialog).toBeVisible();
 
-  await dialog.getByRole('combobox', { name: 'Type' }).click();
-  await page.getByRole('option', { name: 'Follow-up attempt' }).click();
-  await dialog.getByRole('textbox', { name: 'Subject' }).fill('Voicemail about Thursday ride');
-  await dialog.getByRole('textbox', { name: 'Note' }).fill('No answer. Left a voicemail asking for a call back.');
+  // Type is the first field and has focus; open it and pick "Follow-up attempt" by typing.
+  const type = dialog.getByRole('combobox', { name: 'Type' });
+  await expect(type).toBeFocused();
+  await page.keyboard.press('Space');
+  const option = page.getByRole('option', { name: 'Follow-up attempt' });
+  await expect(option).toBeVisible();
+  await page.keyboard.type('Follow');
+  await expect(option).toHaveClass(/mat-mdc-option-active/);
+  await page.keyboard.press('Enter');
+  await expect(option).toBeHidden();
+  await expect(type).toHaveText('Follow-up attempt');
+
+  await tabTo(page, dialog.getByRole('textbox', { name: 'Subject' }));
+  await page.keyboard.type(subject);
+  await tabTo(page, dialog.getByRole('textbox', { name: 'Note' }));
+  await page.keyboard.type('No answer. Left a voicemail asking for a call back.');
   await tabTo(page, dialog.getByRole('button', { name: 'Submit note' }));
   await page.keyboard.press('Enter');
 
+  // Dialog closes, focus returns to the opener, success is announced, the note is listed.
   await expect(dialog).toBeHidden();
-  await expect(page.locator(announcer)).toContainText('Note submitted: Voicemail about Thursday ride.');
-  const note = page.getByRole('article', { name: 'Voicemail about Thursday ride' });
+  await expect(newNote).toBeFocused();
+  await expect(page.locator(announcer)).toContainText(`Note submitted: ${subject}.`);
+  const note = page.getByRole('article', { name: subject });
   await expect(note).toContainText('Follow-up attempt');
 
-  // Persisted, on the Overview, and in the timeline.
+  // In the activity timeline.
+  await openSection(page, 'Activity');
+  await settled(page);
+  const timelineEntry = page.getByRole('listitem').filter({ hasText: `Note submitted: ${subject}` });
+  await expect(timelineEntry).toBeVisible();
+
+  // Refresh: persisted by the API, in the timeline, the notes list and the Overview.
   await page.reload();
   await settled(page);
-  await expect(note).toBeVisible();
-  await page.getByRole('tab', { name: 'Overview' }).click();
-  await expect(page.getByRole('region', { name: 'Latest note' })).toContainText('Voicemail about Thursday ride');
-  await page.getByRole('tab', { name: 'Activity' }).click();
-  await expect(page.getByText('Note submitted: Voicemail about Thursday ride')).toBeVisible();
+  await expect(timelineEntry).toBeVisible();
+  await openSection(page, 'Notes');
+  await settled(page);
+  await expect(note).toContainText('Follow-up attempt');
+  await openSection(page, 'Overview');
+  await settled(page);
+  await expect(page.getByRole('region', { name: 'Latest note' })).toContainText(subject);
 });
 
 test('a draft can be finished later; a submitted note is corrected with an amendment', async ({ page }) => {
