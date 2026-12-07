@@ -30,6 +30,8 @@ export interface AssignCaseDialogData {
   case?: CaseQueueRow;
   /** Or rebalance: pick one of this case manager's active cases. */
   from?: { id: string; displayName: string };
+  /** Active cases per case manager, from the dashboard's workload (the same numbers as the table). */
+  activeCounts: Readonly<Record<string, number>>;
 }
 
 export function openAssignCaseDialog(dialog: MatDialog, data: AssignCaseDialogData) {
@@ -161,18 +163,6 @@ export class AssignCaseDialog {
     ),
     { initialValue: LOADING },
   );
-  /** Team workload, for the counts beside each name. */
-  private readonly teamCases = toSignal(
-    toLoad(
-      this.api.list({
-        team: this.data.teamId,
-        status: 'open,in_progress,on_hold',
-        pageSize: 100,
-      }),
-    ),
-    { initialValue: LOADING },
-  );
-
   protected readonly caseId = signal(this.data.case?.caseId ?? '');
   protected readonly assigneeId = signal('');
   protected readonly submitting = signal(false);
@@ -193,10 +183,7 @@ export class AssignCaseDialog {
   );
 
   protected activeFor(userId: string): string {
-    const data = this.teamCases().data;
-    if (!data) return '…';
-    const n = data.items.filter((c) => c.assignee?.id === userId).length;
-    return `${n} active`;
+    return `${this.data.activeCounts[userId] ?? 0} active`;
   }
 
   protected submit(event: Event) {

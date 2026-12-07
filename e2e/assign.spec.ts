@@ -40,4 +40,25 @@ test.describe('supervisor assign', () => {
     // The opener left the list, so focus lands on the section heading, not the page body.
     await expect(page.getByRole('heading', { name: 'Unassigned cases' })).toBeFocused();
   });
+
+  test("the dialog's counts match the workload table, even on a team with over 100 active cases", async ({ page }) => {
+    await page.goto('/settings');
+    await page.evaluate(() => localStorage.setItem('cmp.demoUserId', 'USR-sup-reyes'));
+    const res = await page.request.get('/api/dashboard/summary', { headers: { 'x-demo-user': 'USR-sup-reyes' } });
+    const workload = (await res.json()).workload as { user: { displayName: string }; activeCases: number }[];
+    expect(workload.reduce((n, r) => n + r.activeCases, 0)).toBeGreaterThan(100);
+    await page.goto('/dashboard');
+    await settled(page);
+    await page
+      .getByRole('region', { name: 'Unassigned cases' })
+      .getByRole('button', { name: /^Assign / })
+      .first()
+      .click();
+    const select = page.getByRole('dialog', { name: 'Assign case' }).getByLabel('Assign to');
+    for (const r of workload) {
+      await expect(select.locator('option', { hasText: r.user.displayName })).toHaveText(
+        `${r.user.displayName} (${r.activeCases} active)`,
+      );
+    }
+  });
 });

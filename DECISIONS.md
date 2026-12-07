@@ -115,3 +115,7 @@ Each entry records the date, the decision and who made it:
 - **build default:** The API enforces it. A member id in `X-Demo-User` signs in with the new `member` role, and members are on an allow-list (`GET /api/me`, `GET /api/member/home`): every other `/api/` route answers 403, so a new staff endpoint is closed to members by default. Staff get 403 on `/api/member/home`. `/api/users`, `/api/organization`, `/api/context` and `/api/health` stay open to anyone, as before (the app loads them before sign-in).
 - **build default:** In the web app, a member's nav shows "My case" and "About" (the Settings page). Staff routes send a member to `/my-case`, and `/my-case` sends staff to their dashboard.
 - **build default:** No schema change (still version 3). Members are not rows in `users`; the member role lives only in the contracts and the API.
+
+## 2026-12-07: Assign dialog counts
+
+- **build default:** The assign dialog's "(N active)" beside each case manager now comes from the dashboard's own workload rows, so it always matches the table. It used to count from one 100-row list request, which came up short on a team with more than 100 active cases (Chris Okafor showed 21 instead of 26). An E2E test checks every name against the workload.

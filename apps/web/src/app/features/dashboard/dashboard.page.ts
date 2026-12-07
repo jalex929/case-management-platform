@@ -139,10 +139,15 @@ export class DashboardPage {
     { initialValue: LOADING },
   );
 
+  /** Active cases per case manager, so the assign dialog shows the same numbers as the table. */
+  private readonly activeCounts = computed(() =>
+    Object.fromEntries((this.data()?.workload ?? []).map((r) => [r.user.id, r.activeCases])),
+  );
+
   protected assign(c: CaseQueueRow) {
     const teamId = this.session.myTeam()?.id;
     if (!teamId) return;
-    openAssignCaseDialog(this.dialog, { teamId, case: c })
+    openAssignCaseDialog(this.dialog, { teamId, case: c, activeCounts: this.activeCounts() })
       .afterClosed()
       .subscribe((updated) => {
         if (!updated) return;
@@ -156,6 +161,7 @@ export class DashboardPage {
     openAssignCaseDialog(this.dialog, {
       teamId: r.teamId,
       from: { id: r.user.id, displayName: r.user.displayName },
+      activeCounts: this.activeCounts(),
     })
       .afterClosed()
       .subscribe((updated) => updated && this.announce(updated));
