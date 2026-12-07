@@ -120,6 +120,7 @@ Each entry records the date, the decision and who made it:
 
 - **build default:** The assign dialog's "(N active)" beside each case manager now comes from the dashboard's own workload rows, so it always matches the table. It used to count from one 100-row list request, which came up short on a team with more than 100 active cases (Chris Okafor showed 21 instead of 26). An E2E test checks every name against the workload.
 
-## 2026-12-07: Favicon is the JF mark
+## 2026-12-07: Favicon is the header's CM logo
 
-- **Jay's:** The navy "CM" favicon goes. The demo uses the same JF favicon as jayfox.design (ICO, 48px PNG and Apple touch icon from the portfolio's icon). The "CM" mark in the app header stays.
+- **Jay's:** The favicon is the same CM logo as the header's top-left corner: a white rounded square with navy "CM". The earlier favicon had the colors reversed. Briefly switched to the JF mark, then Jay chose the header logo instead.
+- **build default:** The icon files are rendered from the live header logo itself (ICO at 16, 32 and 48 px, a 48 px PNG, and a 180 px Apple touch icon on white), so they can't drift from it.
