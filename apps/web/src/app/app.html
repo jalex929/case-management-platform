@@ -1,7 +1,7 @@
 <a class="skip-link" href="#main" (click)="skipToMain($event)">Skip to main content</a>
 
 <header class="banner">
-  <a class="brand" routerLink="/dashboard">
+  <a class="brand" [routerLink]="homePath()">
     <span class="brand-mark" aria-hidden="true">CM</span>
     <span>Case Management Platform</span>
   </a>
@@ -59,7 +59,7 @@
 <div class="frame">
   <nav class="primary-nav" aria-label="Primary">
     <ul>
-      @for (item of nav; track item.path) {
+      @for (item of nav(); track item.path) {
         <li>
           <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
             <ds-icon [name]="item.icon" [size]="18" />

@@ -110,7 +110,7 @@ test.describe('tasks', () => {
     await expect(page.getByRole('region', { name: /Your team/ })).toContainText('Pat Reyes');
 
     await page.getByRole('combobox', { name: /View as/ }).click();
-    await expect(page.getByRole('option')).toHaveText([/Case manager/, /Supervisor/, /Administrator/]);
+    await expect(page.getByRole('option')).toHaveText([/Case manager/, /Supervisor/, /Administrator/, /Member/]);
     await page.getByRole('option', { name: /Supervisor/ }).click();
     await expect(profile).toContainText('Pat Reyes');
     await expect(profile).toContainText('Supervisor · Community Support');
@@ -137,6 +137,37 @@ test.describe('tasks', () => {
     // Restore the default role for other tests in this browser context.
     await page.getByRole('combobox', { name: /View as/ }).click();
     await page.getByRole('option', { name: /Case manager/ }).click();
+    await expect(profile).toContainText(FIXTURES.user);
+  });
+
+  test('"View as: Member" shows the member their own case in plain words, and nothing staff-only', async ({ page }) => {
+    await page.goto('/dashboard');
+    await settled(page);
+    await page.getByRole('combobox', { name: /View as/ }).click();
+    await page.getByRole('option', { name: /Member/ }).click();
+    await expect(page).toHaveURL(/\/my-case$/);
+    await settled(page);
+    const profile = page.locator('.profile');
+    await expect(profile).toContainText(FIXTURES.member.name);
+    await expect(profile).toContainText('Member');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Hello, ${FIXTURES.member.firstName}`);
+    await expect(page.getByRole('region', { name: 'What is happening now' })).toContainText('In progress');
+    await expect(page.getByRole('region', { name: 'Your case manager' })).toContainText(FIXTURES.user);
+    await expect(page.getByRole('region', { name: 'Your next step' })).toContainText('plans to be in touch');
+    await expect(page.getByRole('region', { name: 'How to reach the team' })).toContainText('555');
+
+    // Only the member's own pages in the nav; staff URLs send them back to their page.
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    await expect(nav.getByRole('link')).toHaveText([/My case/, /About/]);
+    await page.goto('/cases');
+    await expect(page).toHaveURL(/\/my-case$/);
+    await page.goto('/team');
+    await expect(page).toHaveURL(/\/my-case$/);
+
+    // Restore the default role for other tests in this browser context.
+    await page.getByRole('combobox', { name: /View as/ }).click();
+    await page.getByRole('option', { name: /Case manager/ }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
     await expect(profile).toContainText(FIXTURES.user);
   });
 
@@ -177,5 +208,18 @@ test.describe('small screens', () => {
       }));
       expect(scroll, `${url} scrolls sideways`).toBeLessThanOrEqual(client);
     }
+  });
+  test('the member page is not wider than a phone screen', async ({ page }) => {
+    await page.goto('/settings');
+    await page.evaluate((id) => localStorage.setItem('cmp.demoUserId', id), FIXTURES.member.id);
+    await page.goto('/my-case');
+    await settled(page);
+    await expect(page.getByRole('heading', { name: 'How to reach the team' })).toBeVisible();
+    const { scroll, client } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(scroll).toBeLessThanOrEqual(client);
+    await page.evaluate(() => localStorage.removeItem('cmp.demoUserId'));
   });
 });

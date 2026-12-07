@@ -254,6 +254,11 @@ export const USERS: readonly SeedUser[] = [
 ];
 
 export const DEFAULT_USER_ID = 'USR-cm-alvarez';
+/**
+ * The member the "View as: Member" option signs in as: Owen Copperdale, an active case of Dana's with
+ * a follow-up coming up. The seed is deterministic, so this stays the same member after every reset.
+ */
+export const DEMO_MEMBER_ID = 'MBR-00071';
 export const CASE_COUNT = 210;
 
 /** Fill an empty database. `now` anchors every generated date (ADR 0005). */

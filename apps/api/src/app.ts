@@ -14,6 +14,7 @@ import {
   CaseQueueQuery,
   CaseSummary,
   DashboardSummary,
+  MemberHome,
   Note,
   NoteAmendmentCreate,
   NoteCreate,
@@ -37,6 +38,7 @@ import { nowIso, today, type Clock } from './clock.ts';
 import { nextResetAt } from './demo.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
+import { MEMBER_ALLOWED } from './member-home.ts';
 import { createRepo } from './repo.ts';
 
 const ajvFormats = (ajvFormatsModule as unknown as { default?: typeof ajvFormatsModule }).default ?? ajvFormatsModule;
@@ -110,8 +112,11 @@ export async function buildApp(opts: AppOptions) {
     )
       return;
     const id = req.headers['x-demo-user'];
-    const user = typeof id === 'string' ? repo.getUser(id) : undefined;
+    const user = typeof id === 'string' ? (repo.getUser(id) ?? repo.getMemberUser(id)) : undefined;
     if (!user) throw new HttpError(401, 'unauthorized', 'Choose a demo user to continue.');
+    // A member reads only their own summary. Allow-list, so a new staff endpoint is closed to members by default.
+    if (user.role === 'member' && !MEMBER_ALLOWED.has(`${req.method} ${req.url.split('?')[0]}`))
+      throw new HttpError(403, 'forbidden', 'This page is for staff. Members can see their own case summary.');
     req.user = user;
   });
 
@@ -197,6 +202,12 @@ export async function buildApp(opts: AppOptions) {
   app.get('/api/users', { schema: { response: { 200: Type.Array(StaffMember) } } }, async () => repo.listUsers());
   app.get('/api/organization', { schema: { response: { 200: Organization } } }, async () => repo.getOrganization());
   app.get('/api/me', { schema: { response: { 200: User, ...errors(401) } } }, async (req) => req.user);
+
+  /** The member view: a signed-in member's own case in plain words. Staff get 403. */
+  app.get('/api/member/home', { schema: { response: { 200: MemberHome, ...errors(401, 403, 404) } } }, async (req) => {
+    if (req.user.role !== 'member') throw new HttpError(403, 'forbidden', 'Only a signed-in member has a member view.');
+    return repo.memberHome(req.user.id, ctx().today);
+  });
 
   app.get(
     '/api/dashboard/summary',

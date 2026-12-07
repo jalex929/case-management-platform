@@ -93,3 +93,13 @@ Each entry records the date, the decision and who made it:
 - **build default:** Each theme has one correction that fits its first note; amendments no longer pick a random correction.
 - **build default:** Tasks come from a list for the case's theme, and no title repeats on one case. The task picker still uses one random draw per task, so members, cases and the E2E fixtures are unchanged.
 - **build default:** When a note records a new contact preference ("texts after 2 PM"), the member's preferred contact is set to text. Generic notes say "the number on file", not "the preferred number", since some members prefer mail.
+
+## 2026-12-07: Member view
+
+- **Jay's:** A member view as a fourth role in the header's "View as" menu, next in the post-launch order. The member sees their own case in plain language, read-only.
+- **build default:** "Member" signs in as one seeded synthetic member, Owen Copperdale (`MBR-00071`): Dana Alvarez's in-progress case with a follow-up coming up. The seed is deterministic, so it is the same member after every reset. The header keeps the same fixed-width profile block; the role line reads "Member".
+- **build default:** One page, `/my-case`, with four parts: what is happening now (status in plain words, and why it is paused if on hold), the next step (the next date the team plans to be in touch), the case manager, and how to reach the team. Contact details are fictional (555-01xx numbers, example.org addresses) and the page says so.
+- **build default:** The member never sees notes, drafts, task titles, priority, the case summary or other members. The next step is a date and a generic line ("Dana plans to be in touch with you by this date."), not the internal task title. Staff hold reasons are reworded for the member in `apps/api/src/member-home.ts`; an unknown reason gets a neutral line, never the staff text.
+- **build default:** The API enforces it. A member id in `X-Demo-User` signs in with the new `member` role, and members are on an allow-list (`GET /api/me`, `GET /api/member/home`): every other `/api/` route answers 403, so a new staff endpoint is closed to members by default. Staff get 403 on `/api/member/home`. `/api/users`, `/api/organization`, `/api/context` and `/api/health` stay open to anyone, as before (the app loads them before sign-in).
+- **build default:** In the web app, a member's nav shows "My case" and "About" (the Settings page). Staff routes send a member to `/my-case`, and `/my-case` sends staff to their dashboard.
+- **build default:** No schema change (still version 3). Members are not rows in `users`; the member role lives only in the contracts and the API.
