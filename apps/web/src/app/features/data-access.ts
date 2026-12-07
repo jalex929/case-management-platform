@@ -6,6 +6,7 @@ import { inject, Injectable } from '@angular/core';
 import type {
   ActivityPage,
   CaseDetail,
+  CasePatch,
   CaseQueuePage,
   CaseSummary,
   CaseSort,
@@ -29,6 +30,8 @@ export interface CaseQueueFilters {
   status?: string;
   priority?: string;
   assignee?: string;
+  /** Team id, or 'mine' for the signed-in user's team. */
+  team?: string;
   overdue?: boolean;
   needsAttention?: boolean;
   sort?: CaseSort;
@@ -39,12 +42,20 @@ export interface CaseQueueFilters {
 @Injectable({ providedIn: 'root' })
 export class CasesApi {
   private readonly api = inject(ApiClient);
+  private readonly session = inject(DemoSession);
 
   list(filters: CaseQueueFilters) {
     return this.api.get<CaseQueuePage>('/cases', { ...filters });
   }
   get(caseId: string) {
     return this.api.get<CaseDetail>(`/cases/${encodeURIComponent(caseId)}`);
+  }
+  /** Supervisor assign or rebalance. Sends the version it read; a stale one comes back as a conflict. */
+  assign(caseId: string, patch: CasePatch) {
+    return this.api.patch<CaseDetail>(`/cases/${encodeURIComponent(caseId)}`, patch).pipe(
+      asAppError(),
+      tap(() => this.session.dataChanged()),
+    );
   }
   /** AI summary of the case's submitted notes. Read-only: nothing on the case changes. */
   summarize(caseId: string) {

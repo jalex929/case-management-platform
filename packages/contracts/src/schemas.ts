@@ -39,6 +39,7 @@ export const ActivityType = Type.Union([
   Type.Literal('task_cancelled'),
   Type.Literal('task_reopened'),
   Type.Literal('case_status_changed'),
+  Type.Literal('case_assigned'),
   Type.Literal('case_reassigned'),
   Type.Literal('note_drafted'),
   Type.Literal('note_draft_updated'),
@@ -119,6 +120,8 @@ export const CaseQueueRow = Type.Object({
   openTaskCount: Type.Integer(),
   overdueTaskCount: Type.Integer(),
   attention: Type.Array(AttentionReason),
+  /** Sent back on PATCH /cases/:id so a supervisor can assign straight from a list. */
+  version: Type.Integer(),
 });
 
 const pageOf = <T extends TSchema>(item: T) =>
@@ -193,6 +196,15 @@ export const TaskCreate = Type.Object(
     assignedUserId: Type.Optional(Type.String({ description: 'Defaults to the current user' })),
     priority: Type.Optional(Priority),
     dueDate: DateOnly(),
+  },
+  { additionalProperties: false },
+);
+
+/** Supervisor assign or rebalance: the case's team supervisor picks one of the team's case managers. */
+export const CasePatch = Type.Object(
+  {
+    version: Type.Integer(),
+    assignedUserId: Type.String({ maxLength: 40 }),
   },
   { additionalProperties: false },
 );
@@ -386,6 +398,7 @@ export type Task = Static<typeof Task>;
 export type TaskWithMember = Static<typeof TaskWithMember>;
 export type TaskCreate = Static<typeof TaskCreate>;
 export type TaskPatch = Static<typeof TaskPatch>;
+export type CasePatch = Static<typeof CasePatch>;
 export type TaskQuery = Static<typeof TaskQuery>;
 export type TaskPage = Static<typeof TaskPage>;
 export type NoteType = Static<typeof NoteType>;

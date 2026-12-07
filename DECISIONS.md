@@ -97,3 +97,11 @@ Each entry records the date, the decision and who made it:
 ## 2026-12-07: Milestone 2 journey test
 
 - **build default:** The contact-attempt journey E2E test (`e2e/notes.spec.ts`) uses only the keyboard: it opens the case from the queue, moves between case sections with the tab list's arrow keys, picks "Follow-up attempt" by typing in the open Type list, submits, checks the announcement and the activity timeline, then refreshes. Two helpers, `arrowTo` and `openSection`, live in `e2e/helpers.ts`.
+
+## 2026-12-07: Supervisor assign and rebalance
+
+- **build default:** A supervisor assigns an unassigned case, or moves an active case from one case manager to another, from their dashboard: an "Unassigned cases" list with an Assign button per case, and a "Reassign a case" button on each workload row. Both open one small dialog (case, then "Assign to", with each case manager's active count beside their name).
+- **build default:** New `PATCH /api/cases/:id` with `{ version, assignedUserId }` only. Only the case's own team supervisor may call it; case managers and the director get 403, following the earlier rule that the director doesn't change case work. The assignee must be a case manager on the case's team (400 with a field error otherwise, including the supervisor themselves). A closed case can't be assigned. A stale `version` returns 409 with the current case. Unknown body fields are stripped, as for tasks.
+- **build default:** The change writes `case_assigned` ("Case assigned to Chris Okafor") or `case_reassigned` ("Case reassigned from Dana Alvarez to Jamie Ferreira") in the same transaction. Picking the current assignee is a no-op: no new version, no event. Open tasks stay with whoever holds them; moving tasks is a separate decision for later.
+- **build default:** Queue rows now carry the case `version`, so a supervisor can assign straight from a list without loading each case. No database change; schema version stays 3.
+- **build default:** Success is announced through the live announcer ("…is now assigned to Chris Okafor. Dashboard updated.") and the dashboard refetches. Focus returns to the opening button; when an assigned case leaves the unassigned list, focus moves to the "Unassigned cases" heading instead of being lost.
