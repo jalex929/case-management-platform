@@ -11,6 +11,7 @@ import {
   isOverdue,
   type ActivityEvent,
   type CaseDetail,
+  type CasePatch,
   type Note,
   type NoteAmendmentCreate,
   type NoteCreate,
@@ -120,6 +121,7 @@ function toQueueRow(r: CaseSqlRow): CaseQueueRow {
     openTaskCount: r.open_count,
     overdueTaskCount: r.overdue_count,
     attention: attentionReasons({ overdueTaskCount: r.overdue_count }),
+    version: r.version,
   };
 }
 
@@ -478,6 +480,54 @@ export function createRepo(db: Db) {
     })();
   }
 
+  // ---------- case assignment ----------
+  /**
+   * Supervisor assign (an unassigned case) or rebalance (an active case to another case manager).
+   * Only the case's own team supervisor; the assignee must be a case manager on the case's team.
+   */
+  function assignCase(id: string, patch: CasePatch, me: User, now: string, today: DateOnly): CaseDetail {
+    return db.transaction(() => {
+      const c = caseRow(id, today);
+      if (!c) throw notFound(`Case ${id}`);
+      if (me.role !== 'supervisor' || c.team_id !== teamOf(me.id))
+        throw forbidden(
+          me.role === 'administrator'
+            ? 'Administrators cannot change case work in this demo.'
+            : me.role === 'supervisor'
+              ? `This case belongs to the ${c.team_name} team. Only its supervisor can assign it.`
+              : "Only the team's supervisor can assign or reassign cases.",
+        );
+      if (patch.version !== c.version) throw conflict(toCaseDetail(c));
+      if (c.status === 'closed') throw invalid('This case is closed. Reopen it before assigning it.');
+      const u = getUser(patch.assignedUserId);
+      if (!u || u.role !== 'case_manager')
+        throw invalid('Choose a case manager.', { assignedUserId: 'Choose a case manager' });
+      if (teamOf(u.id) !== c.team_id)
+        throw invalid(`${u.displayName} isn't on this case's team.`, {
+          assignedUserId: 'Choose someone on the team',
+        });
+      if (u.id === c.assigned_user_id) return toCaseDetail(c); // nothing changed: no new version, no event
+
+      db.prepare('UPDATE cases SET assigned_user_id=?, updated_at=?, version=version+1 WHERE id=? AND version=?').run(
+        u.id,
+        now,
+        id,
+        c.version,
+      );
+      const from = assigneeOf(c);
+      recordEvent(
+        id,
+        from ? 'case_reassigned' : 'case_assigned',
+        me,
+        now,
+        'case',
+        id,
+        from ? `Case reassigned from ${from.displayName} to ${u.displayName}` : `Case assigned to ${u.displayName}`,
+      );
+      return getCase(id, today);
+    })();
+  }
+
   // ---------- notes ----------
   interface NoteSqlRow {
     id: string;
@@ -815,6 +865,7 @@ export function createRepo(db: Db) {
     listTasks,
     createTask,
     updateTask,
+    assignCase,
     getNote,
     listNotes,
     createNote,

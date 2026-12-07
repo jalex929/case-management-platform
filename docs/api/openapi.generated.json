@@ -716,6 +716,12 @@
                               {
                                 "type": "string",
                                 "enum": [
+                                  "case_assigned"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
                                   "case_reassigned"
                                 ]
                               },
@@ -1238,7 +1244,8 @@
                           "nextFollowUp",
                           "openTaskCount",
                           "overdueTaskCount",
-                          "attention"
+                          "attention",
+                          "version"
                         ],
                         "properties": {
                           "caseId": {
@@ -1406,6 +1413,9 @@
                                 }
                               }
                             }
+                          },
+                          "version": {
+                            "type": "integer"
                           }
                         }
                       }
@@ -1974,6 +1984,739 @@
             }
           },
           "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "assignedUserId"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "assignedUserId": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "in": "path",
+            "name": "caseId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "member",
+                    "assignee",
+                    "team",
+                    "status",
+                    "priority",
+                    "summary",
+                    "holdReason",
+                    "openedAt",
+                    "updatedAt",
+                    "lastActivityAt",
+                    "nextFollowUp",
+                    "openTaskCount",
+                    "overdueTaskCount",
+                    "version",
+                    "attention"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "member": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "firstName",
+                        "lastName",
+                        "preferredName",
+                        "preferredContactMethod",
+                        "dateOfBirth",
+                        "createdAt"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "firstName": {
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "type": "string"
+                        },
+                        "preferredName": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "preferredContactMethod": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "phone"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "email"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "text"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "mail"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "nullable": true,
+                              "enum": [
+                                null
+                              ]
+                            }
+                          ]
+                        },
+                        "dateOfBirth": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "assignee": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "displayName",
+                        "role"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "case_manager"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "supervisor"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "administrator"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "team": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "open"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "in_progress"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "on_hold"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "closed"
+                          ]
+                        }
+                      ]
+                    },
+                    "priority": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "low"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "normal"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "high"
+                          ]
+                        }
+                      ],
+                      "description": "Operational priority set by people. Not a clinical risk score."
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "holdReason": {
+                      "type": "string",
+                      "description": "Why the case is paused. Set only when status is on_hold.",
+                      "nullable": true
+                    },
+                    "openedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastActivityAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "nextFollowUp": {
+                      "type": "string",
+                      "format": "date",
+                      "nullable": true
+                    },
+                    "openTaskCount": {
+                      "type": "integer"
+                    },
+                    "overdueTaskCount": {
+                      "type": "integer"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "attention": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "rule",
+                          "label"
+                        ],
+                        "properties": {
+                          "rule": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "overdue_task"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "stale_draft_assessment"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "plan_review_due"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "unsubmitted_note"
+                                ]
+                              }
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "validation_failed"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unauthorized"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "forbidden"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_found"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "conflict"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "rate_limited"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "unavailable"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "internal"
+                          ]
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Safe and human-readable. Never a stack trace."
+                    },
+                    "fieldErrors": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "current": {
+                      "description": "On 409: the record as it is now."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -2715,6 +3458,12 @@
                                 "type": "string",
                                 "enum": [
                                   "case_status_changed"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "case_assigned"
                                 ]
                               },
                               {

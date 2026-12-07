@@ -122,11 +122,11 @@ The project's agent rules ([CLAUDE.md](CLAUDE.md)) also forbid:
 
 ## Status and next
 
-**Built:** the dashboard for each role, queue, member workspace, my tasks, the Team page, settings, the follow-up flow, and case notes with drafts and amendments, and an AI summary of a case's notes.
+**Built:** the dashboard for each role, queue, member workspace, my tasks, the Team page, settings, the follow-up flow, and case notes with drafts and amendments, an AI summary of a case's notes, and supervisor actions: assign an unassigned case and reassign (rebalance) a case from the team workload table.
 
 Next:
 
 1. A member view as a fourth role: their plan and next step in plain language ([concept](docs/design/flows.html)).
-2. Supervisor actions: assign unassigned cases and rebalance caseloads from the workload table.
+2. Assign and reassign from the case page and the queue too (today only from the supervisor's dashboard).
 
 Later: assessments, care plans, a tasks page, and the manual accessibility review. The full backlog is in [docs/plan.md](docs/plan.md).

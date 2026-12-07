@@ -175,6 +175,9 @@
                 <th scope="col">Active cases</th>
                 <th scope="col" class="num">Need attention</th>
                 <th scope="col" class="num">Overdue tasks</th>
+                @if (scope() === 'team') {
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                }
               </tr>
             </thead>
             @for (g of workloadGroups(); track g.team.id) {
@@ -209,12 +212,62 @@
                     </td>
                     <td class="num">{{ r.needsAttention }}</td>
                     <td class="num">{{ r.overdueTasks }}</td>
+                    @if (scope() === 'team') {
+                      <td>
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          [disabled]="r.activeCases === 0"
+                          [attr.aria-label]="'Reassign a case from ' + r.user.displayName"
+                          (click)="rebalance(r)"
+                        >
+                          Reassign a case
+                        </button>
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
             }
           </table>
         </div>
+      }
+    </section>
+  }
+
+  @if (scope() === 'team') {
+    <section class="card panel" aria-labelledby="unassigned-heading">
+      <h2 id="unassigned-heading" #unassignedHeading tabindex="-1">Unassigned cases</h2>
+      <p class="muted small">Active cases on your team waiting for a case manager.</p>
+      @if (unassigned().status === 'error' && !unassigned().data) {
+        <ds-error-state [message]="$any(unassigned()).error.message" (retry)="retry()" />
+      } @else if (!unassigned().data) {
+        <ds-skeleton [lines]="3" />
+      } @else if (unassigned().data!.items.length === 0) {
+        <ds-empty-state
+          icon="check-circle"
+          title="Every case has a case manager"
+          detail="New unassigned cases will appear here."
+        />
+      } @else {
+        <ul class="rows">
+          @for (c of unassigned().data!.items; track c.caseId) {
+            <li>
+              <span class="grow">
+                <a [routerLink]="['/cases', c.caseId, 'overview']">{{ c.member.displayName }}</a>
+                <span class="muted block">{{ c.caseId }} · Unassigned</span>
+              </span>
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'Assign ' + c.member.displayName + ', ' + c.caseId"
+                (click)="assign(c)"
+              >
+                Assign
+              </button>
+            </li>
+          }
+        </ul>
       }
     </section>
   }

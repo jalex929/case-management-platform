@@ -10,6 +10,7 @@ import {
   ActivityPage,
   ApiError,
   CaseDetail,
+  CasePatch,
   CaseQueuePage,
   CaseQueueQuery,
   CaseSummary,
@@ -217,6 +218,21 @@ export async function buildApp(opts: AppOptions) {
     '/api/cases/:caseId',
     { schema: { params: CaseParams, response: { 200: CaseDetail, ...errors(401, 404) } } },
     async (req) => repo.getCase(req.params.caseId, ctx().today),
+  );
+
+  app.patch(
+    '/api/cases/:caseId',
+    {
+      schema: {
+        params: CaseParams,
+        body: CasePatch,
+        response: { 200: CaseDetail, ...errors(400, 401, 403, 404, 409) },
+      },
+    },
+    async (req) => {
+      const { now, today: t } = ctx();
+      return repo.assignCase(req.params.caseId, req.body, req.user, now, t);
+    },
   );
 
   app.get(

@@ -1,8 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
-import type { DashboardScope, WorkloadRow } from 'contracts/web';
-import { switchMap } from 'rxjs';
+import type { CaseDetail, CaseQueueRow, DashboardScope, WorkloadRow } from 'contracts/web';
+import { EMPTY, switchMap } from 'rxjs';
 import { LOADING, keepPrevious, toLoad } from '../../core/api';
 import { DemoSession } from '../../core/session';
 import { Flag } from '../../design-system/badges';
@@ -10,12 +20,14 @@ import { MetricCard } from '../../design-system/metric-card';
 import { Person } from '../../design-system/person';
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '../../design-system/states';
 import { DatePipe, RelativeDuePipe, TimestampPipe } from '../../shared/dates';
-import { DashboardApi } from '../data-access';
+import { CasesApi, DashboardApi } from '../data-access';
+import { openAssignCaseDialog } from './assign-case-dialog';
 
 @Component({
   selector: 'app-dashboard-page',
   imports: [
     RouterLink,
+    MatButtonModule,
     MetricCard,
     Person,
     PageHeader,
@@ -33,7 +45,11 @@ import { DashboardApi } from '../data-access';
 })
 export class DashboardPage {
   private readonly api = inject(DashboardApi);
+  private readonly cases = inject(CasesApi);
+  private readonly dialog = inject(MatDialog);
+  private readonly announcer = inject(LiveAnnouncer);
   protected readonly session = inject(DemoSession);
+  private readonly unassignedHeading = viewChild<ElementRef<HTMLElement>>('unassignedHeading');
 
   // Refetch when the user switches or any data changes (e.g. a task was created).
   protected readonly state = toSignal(
@@ -95,6 +111,63 @@ export class DashboardPage {
       .map((team) => ({ team, rows: rows.filter((r) => r.teamId === team.id) }))
       .filter((g) => g.rows.length);
   });
+
+  /** Supervisor only: their team's active cases waiting for a case manager. */
+  protected readonly unassigned = toSignal(
+    toObservable(
+      computed(() => [
+        this.session.user()?.role,
+        this.session.userId(),
+        this.session.dataVersion(),
+      ]),
+    ).pipe(
+      switchMap(([role]) =>
+        role === 'supervisor'
+          ? toLoad(
+              this.cases.list({
+                assignee: 'unassigned',
+                team: 'mine',
+                status: 'open,in_progress,on_hold',
+                sort: 'nextFollowUp',
+                pageSize: 25,
+              }),
+            )
+          : EMPTY,
+      ),
+      keepPrevious(),
+    ),
+    { initialValue: LOADING },
+  );
+
+  protected assign(c: CaseQueueRow) {
+    const teamId = this.session.myTeam()?.id;
+    if (!teamId) return;
+    openAssignCaseDialog(this.dialog, { teamId, case: c })
+      .afterClosed()
+      .subscribe((updated) => {
+        if (!updated) return;
+        this.announce(updated);
+        // The row (and the button that opened the dialog) leaves the list: keep focus nearby.
+        setTimeout(() => this.unassignedHeading()?.nativeElement.focus());
+      });
+  }
+
+  protected rebalance(r: WorkloadRow) {
+    openAssignCaseDialog(this.dialog, {
+      teamId: r.teamId,
+      from: { id: r.user.id, displayName: r.user.displayName },
+    })
+      .afterClosed()
+      .subscribe((updated) => updated && this.announce(updated));
+  }
+
+  private announce(c: CaseDetail) {
+    const name = `${c.member.preferredName ?? c.member.firstName} ${c.member.lastName}`;
+    void this.announcer.announce(
+      `${name}, ${c.id}, is now assigned to ${c.assignee?.displayName ?? 'nobody'}. Dashboard updated.`,
+      'polite',
+    );
+  }
 
   protected load(r: WorkloadRow) {
     return Math.min(100, Math.round((r.activeCases / Math.max(1, r.caseloadTarget)) * 100));
